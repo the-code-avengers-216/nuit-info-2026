@@ -1,0 +1,71 @@
+# Publishes every environment to GitHub Pages:
+#   https://<org>.github.io/<repo>/           prod     (branch main)
+#   https://<org>.github.io/<repo>/preprod/   preprod  (branch preprod)
+#   https://<org>.github.io/<repo>/dev/       dev      (branch dev)
+#   https://<org>.github.io/<repo>/pr/<N>/    preview of each open pull request
+#   https://<org>.github.io/<repo>/environments.html   links + commit of each one
+name: Deploy
+
+on:
+  push:
+    branches: [main, preprod, dev]
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  pull-requests: write
+
+# Each run rebuilds ALL environments from the latest commits, so a newer run
+# can safely cancel an older one.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # Pull requests from forks get no write token: no preview for them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      # Always run the deploy scripts from the default branch (trusted copy).
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ vars.NODE_VERSION || 'lts/*' }}
+
+      - uses: actions/configure-pages@v6
+
+      - name: Build all environments
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_DIR: ${{ vars.BUILD_DIR || 'dist' }}
+          STATIC_DIR: ${{ vars.STATIC_DIR || 'site' }}
+        run: bash .github/scripts/build-all.sh _site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Comment the preview link on the pull request
+        if: github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body "🔎 Preview of this PR: ${PAGE_URL}pr/${PR}/ (updated on every push, removed when the PR closes)."

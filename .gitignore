@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+out/
+.next/
+_site/
+_ci_site/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/

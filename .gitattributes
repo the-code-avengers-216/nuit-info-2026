@@ -1,0 +1,3 @@
+# Keep shell scripts runnable when teammates commit from Windows.
+* text=auto
+*.sh text eol=lf

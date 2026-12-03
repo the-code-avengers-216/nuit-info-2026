@@ -1,0 +1,36 @@
+# Runs on every pull request. Its "build" job is a required check:
+# a PR cannot be merged into dev / preprod / main unless the site builds.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ vars.NODE_VERSION || 'lts/*' }}
+
+      - name: Build (and lint/test if those npm scripts exist)
+        env:
+          BUILD_DIR: ${{ vars.BUILD_DIR || 'dist' }}
+          STATIC_DIR: ${{ vars.STATIC_DIR || 'site' }}
+          RUN_CHECKS: "true"
+        run: bash .github/scripts/build-one.sh . _ci_site / ci
+
+      - name: Check internal links of the built site
+        run: bash .github/scripts/check-links.sh _ci_site

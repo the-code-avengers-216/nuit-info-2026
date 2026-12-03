@@ -1,0 +1,44 @@
+# Enforces the promotion path (a required check on dev / preprod / main):
+#
+#   feature/* ──PR──▶ dev ──PR──▶ preprod ──PR──▶ main (prod)
+#   hotfix/*  ──PR──▶ main or preprod, then back-merge main ──PR──▶ dev
+#
+# Production freeze (for the last hour of the night):
+#   gh variable set PROD_FREEZE --body true     -> PRs into main are blocked
+#   label a PR "freeze-exception" to let one critical fix through anyway
+name: Flow guard
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  flow-guard:
+    name: flow-guard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source and target branches
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          FREEZE: ${{ vars.PROD_FREEZE }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          echo "PR: $HEAD → $BASE"
+          fail() { echo "::error::$1"; exit 1; }
+          case "$BASE" in
+            main)
+              [[ "$HEAD" == "preprod" || "$HEAD" == hotfix/* ]] \
+                || fail "Only 'preprod' or 'hotfix/*' can be merged into main (got '$HEAD'). Promote dev → preprod first."
+              if [[ "$FREEZE" == "true" && ",$LABELS," != *",freeze-exception,"* ]]; then
+                fail "Production is frozen (PROD_FREEZE=true). Add the 'freeze-exception' label only for a critical fix."
+              fi ;;
+            preprod)
+              [[ "$HEAD" == "dev" || "$HEAD" == "main" || "$HEAD" == hotfix/* ]] \
+                || fail "Only 'dev', 'main' (back-merge) or 'hotfix/*' can be merged into preprod (got '$HEAD')." ;;
+            *) ;;
+          esac
+          echo "✔ allowed"
