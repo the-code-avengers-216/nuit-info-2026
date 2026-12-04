@@ -4,7 +4,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.core.text import strip_accents
+from app.core.text import strip_accents, tokenize
+from app.database.db import session_scope
+from app.database.models import Document
 from app.knowledge.schema import KBEvent
 
 from .base import Agent, AgentOutput, RunContext
@@ -112,6 +114,32 @@ def retrieve_passages(ctx: RunContext, query: str, k: int = 6) -> list[dict[str,
     return sorted(passages, key=lambda p: p["score"], reverse=True)[: k * max(1, len(ctx.documents))]
 
 
+def _prefixes(text: str) -> set[str]:
+    return {t[:5] for t in tokenize(text) if len(t) >= 4 and not t.isdigit()}
+
+
+def search_library(ctx: RunContext, query: str, k: int = 4) -> list[dict[str, Any]]:
+    """Passages from every document the user has added (their own sources), for questions asked without attaching
+    one. Generated reports are excluded, and a passage must share real words with the question."""
+    hits = ctx.index.search("docs", query, k=k * 4)
+    ids = {h.metadata.get("document_id") for h in hits if h.metadata.get("document_id")}
+    if not ids:
+        return []
+    with session_scope() as db:
+        names = {d.id: d.title or d.filename for d in db.query(Document).filter(Document.id.in_(ids)).all()
+                 if d.status == "ready" and d.origin != "generated"}
+    wanted = _prefixes(query)
+    out = []
+    for h in hits:
+        doc_id = h.metadata.get("document_id")
+        if doc_id not in names or not wanted or len(wanted & _prefixes(h.text)) < min(2, len(wanted)):
+            continue
+        out.append({"type": "document", "id": h.id, "document_id": doc_id, "document_name": names[doc_id],
+                    "section": h.metadata.get("section"), "text": h.text[:900], "score": h.score,
+                    "retrieval": h.retrieval, "library": True})
+    return out[:k]
+
+
 class KnowledgeAgent(Agent):
     key = "knowledge"
     name = "Knowledge & Research"
@@ -135,7 +163,10 @@ class KnowledgeAgent(Agent):
                             events.append({**e, "matched_from": doc.name})
                             seen.add(e["id"])
 
-        passages = retrieve_passages(ctx, query) if ctx.documents else []
+        if ctx.documents:
+            passages = retrieve_passages(ctx, query)
+        else:  # no attachment: the user's previously added documents also count as sources
+            passages = search_library(ctx, query) if ctx.intent == "kb_research" else []
         facts = sum(1 for e in events if e["status"] == "documented_fact")
         summary = (f"Retrieved {len(events)} knowledge-base record(s) ({facts} documented facts, "
                    f"{len(events) - facts} scheduled/forecast/scenario) and {len(passages)} document passage(s) "

@@ -23,8 +23,10 @@ export const TASK_LABELS: Record<string, { fr: string; en: string }> = {
   'consistency.verify': { fr: 'Vérifier la cohérence', en: 'Verify consistency' },
   'consistency.compare': { fr: 'Croiser les documents', en: 'Cross-check documents' },
   'consistency.missing': { fr: 'Repérer les manques', en: 'Find missing information' },
+  'consistency.claims': { fr: 'Vérifier vos affirmations', en: 'Check your statements' },
   'writing.correct': { fr: 'Proposer des corrections', en: 'Propose corrections' },
   'writing.rewrite': { fr: 'Reformuler', en: 'Rewrite content' },
+  'writing.period': { fr: 'Réécrire avec les mots de l’époque', en: 'Rewrite in the words of the time' },
   'report.generate': { fr: 'Rédiger le rapport', en: 'Write the report' },
   'final_review.review': { fr: 'Relecture finale', en: 'Final quality review' },
 }
@@ -40,6 +42,7 @@ export const INTENT_LABELS: Record<string, { fr: string; en: string }> = {
   summarize: { fr: 'Synthèse', en: 'Summary' },
   kb_research: { fr: 'Recherche documentaire', en: 'Knowledge research' },
   qa: { fr: 'Question-réponse', en: 'Question answering' },
+  period_rewrite: { fr: 'Réécriture d’époque', en: 'Period rewriting' },
 }
 
 export const CATEGORY_LABELS: Record<string, { fr: string; en: string }> = {

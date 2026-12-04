@@ -126,15 +126,22 @@ export type Block =
   | { type: 'text'; provenance: string; text: string }
   | { type: 'analysis'; provenance: string; documents: AnalysisDoc[] }
   | { type: 'entities'; provenance: string; documents: { document_id: string; name: string; entities: Entities }[] }
-  | { type: 'issues'; provenance: string; compare: boolean; items: Issue[] }
+  | { type: 'issues'; provenance: string; compare: boolean; claims?: boolean; items: Issue[] }
   | { type: 'changesets'; provenance: string; items: ChangesetSummary[] }
-  | { type: 'knowledge'; provenance: string; events: RetrievedEvent[]; filters?: Record<string, unknown>; retrieval_mode?: string }
+  | { type: 'knowledge'; provenance: string; events: RetrievedEvent[]; filters?: Record<string, unknown>; retrieval_mode?: string; compact?: boolean }
   | { type: 'passages'; provenance: string; items: Passage[] }
   | { type: 'report'; provenance: string; report_id: string; document_id: string; title: string; sections: string[]; citations: number; review?: Review }
   | { type: 'warnings'; provenance: string; items: string[] }
   | { type: 'error'; provenance: string; text: string }
   | { type: 'report_brief'; spec: ReportSpec }
+  | { type: 'action'; provenance: string; action: 'upload'; question: string }
+  | ({ type: 'period_rewrite'; provenance: string } & PeriodRewrite)
 
+export interface PeriodRewrite {
+  year: number; era: 'past' | 'present' | 'imagined'; original: string; rewritten: string; diff: DiffOp[]
+  vocabulary: { original: string; period: string; why?: string }[]; context_events: (Source & { title_fr?: string | null })[]
+  source: string; truncated: boolean; mode: Mode
+}
 export interface Message {
   id: string; role: 'user' | 'assistant'; content: string; original_text: string | null
   prompt_decision: string | null; blocks: Block[]; document_ids: string[]; run_id: string | null

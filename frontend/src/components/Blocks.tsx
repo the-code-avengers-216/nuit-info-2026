@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowRight, BookOpenCheck, CalendarDays, CheckCircle2, ExternalLink, FileText, Hash, ListChecks,
-  Percent, ScrollText, ShieldAlert, ShieldCheck, Users, Wallet } from 'lucide-react'
-import type { AnalysisDoc, Block, ChangesetSummary, Entities, Issue, Passage, RetrievedEvent, Review } from '../lib/api'
+import { AlertTriangle, ArrowRight, BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ClipboardPaste, Copy,
+  ExternalLink, FilePlus2, FileText, FileUp, Hash, History, ListChecks, Percent, ScrollText, ShieldAlert, ShieldCheck, Users,
+  Wallet } from 'lucide-react'
+import type { AnalysisDoc, Block, ChangesetSummary, Entities, Issue, Passage, PeriodRewrite, RetrievedEvent, Review } from '../lib/api'
 import { CATEGORY_LABELS, KB_STATUS, agentMeta } from '../lib/agents'
 import { useI18n } from '../lib/i18n'
 import { Markdown } from './Markdown'
@@ -22,9 +23,11 @@ export function BlockView({ block }: { block: Block }) {
     case 'text': return <TextBlock text={block.text} provenance={block.provenance} />
     case 'analysis': return <AnalysisBlock docs={block.documents} />
     case 'entities': return <EntitiesBlock docs={block.documents} />
-    case 'issues': return <IssuesBlock items={block.items} />
+    case 'issues': return <IssuesBlock items={block.items} claims={block.claims} />
     case 'changesets': return <ChangesetsBlock items={block.items} />
-    case 'knowledge': return <KnowledgeBlock events={block.events} mode={block.retrieval_mode} />
+    case 'knowledge': return block.compact ? <SourcesBlock events={block.events} /> : <KnowledgeBlock events={block.events} mode={block.retrieval_mode} />
+    case 'action': return <ActionBlock question={block.question} />
+    case 'period_rewrite': return <PeriodRewriteBlock block={block} />
     case 'passages': return <PassagesBlock items={block.items} />
     case 'report': return <ReportBlock block={block} />
     case 'warnings': return <WarningsBlock items={block.items} />
@@ -160,14 +163,15 @@ export function IssueItem({ issue }: { issue: Issue }) {
   )
 }
 
-function IssuesBlock({ items }: { items: Issue[] }) {
+function IssuesBlock({ items, claims = false }: { items: Issue[]; claims?: boolean }) {
   const { t, lang } = useI18n()
   const problems = items.filter((i) => i.status !== 'verified_kb')
   const verified = items.filter((i) => i.status === 'verified_kb')
   const [showVerified, setShowVerified] = useState(false)
+  const title = claims ? (lang === 'fr' ? 'Vérification de vos affirmations' : 'Check of your statements') : t('blk.issues')
   return (
     <Card>
-      <Header icon={<ShieldAlert className="size-4 text-ag-consistency" />} title={`${t('blk.issues')} (${problems.length})`} provenance="verification"
+      <Header icon={<ShieldAlert className="size-4 text-ag-consistency" />} title={`${title} (${problems.length})`} provenance="verification"
         extra={verified.length > 0 && <Chip className="border-verify/40 bg-verify-soft text-verify"><ShieldCheck className="size-3" />{verified.length} {t('blk.verified')}</Chip>} />
       <ul className="space-y-2 p-3">
         {problems.map((i) => <IssueItem key={i.id} issue={i} />)}
@@ -245,6 +249,110 @@ function KnowledgeBlock({ events, mode }: { events: RetrievedEvent[]; mode?: str
       <Header icon={<BookOpenCheck className="size-4 text-ag-knowledge" />} title={`${t('blk.knowledge')} (${events.length})`} provenance="knowledge_base"
         extra={mode && <Chip className="border-line bg-paper font-mono text-ink-3">{mode}</Chip>} />
       <ul className="divide-y divide-line px-4">{sorted.map((e) => <EventRow key={e.id} e={e} />)}</ul>
+    </Card>
+  )
+}
+
+/** Sources of a direct answer: only the records actually used, folded by default. */
+function SourcesBlock({ events }: { events: RetrievedEvent[] }) {
+  const { lang } = useI18n()
+  const sorted = [...events].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+  return (
+    <details className="group rounded-[14px] border border-line bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2 text-xs font-medium text-ink-3 hover:text-ink">
+        <BookOpenCheck className="size-3.5 text-ag-knowledge" />
+        {lang === 'fr' ? 'Sources' : 'Sources'} ({events.length})
+        <ChevronDown className="ml-auto size-3.5 transition-transform group-open:rotate-180" />
+      </summary>
+      <ul className="divide-y divide-line border-t border-line px-4">{sorted.map((e) => <EventRow key={e.id} e={e} />)}</ul>
+    </details>
+  )
+}
+
+/** Offered when the sources cannot answer: add a document, then ask again. The chat page performs the action. */
+function ActionBlock({ question }: { question: string }) {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const fire = (action: 'upload' | 'paste') =>
+    window.dispatchEvent(new CustomEvent('docagent:action', { detail: { action, question } }))
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-[14px] border-2 border-dashed border-accent/60 bg-accent-soft/50 px-4 py-3">
+      <FilePlus2 className="size-4 text-accent" />
+      <p className="mr-auto text-sm text-accent-ink">{fr ? 'Enrichir mes sources avec un document' : 'Enrich my sources with a document'}</p>
+      <Button variant="primary" size="sm" className="rounded-full" onClick={() => fire('upload')}>
+        <FileUp className="size-3.5" />{fr ? 'Importer un document' : 'Upload a document'}
+      </Button>
+      <Button variant="outline" size="sm" className="rounded-full" onClick={() => fire('paste')}>
+        <ClipboardPaste className="size-3.5" />{fr ? 'Coller un texte' : 'Paste text'}
+      </Button>
+    </div>
+  )
+}
+
+/** The same text, in the words of another year. Past = solid, imagined future = dashed and hatched (Open Space rule). */
+function PeriodRewriteBlock({ block }: { block: PeriodRewrite }) {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const [showDiff, setShowDiff] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const imagined = block.era === 'imagined'
+  const eraLabel = imagined ? (fr ? 'Futur imaginé' : 'Imagined future') : block.era === 'present'
+    ? (fr ? 'Présent' : 'Present') : (fr ? 'Passé réel' : 'Real past')
+  return (
+    <Card className={cx('overflow-hidden', imagined && 'border-dashed border-2 border-line-2')}>
+      <Header icon={<History className="size-4 text-accent" />} title={fr ? `Comme en ${block.year}` : `As in ${block.year}`}
+        provenance={block.mode === 'llm' ? 'ai_generated' : 'template'}
+        extra={<>
+          <Chip className={cx('border-2 border-ink text-ink', imagined ? 'hatched border-dashed bg-card' : 'bg-paper')}>{eraLabel}</Chip>
+          <ModeTag mode={block.mode} />
+        </>} />
+      <div className="space-y-3 p-4">
+        <div className={cx('rounded-lg border border-line px-4 py-3', imagined ? 'hatched' : 'bg-paper')}>
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">
+            {showDiff ? <DiffText ops={block.diff} /> : block.rewritten}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="rounded-full" aria-pressed={showDiff} onClick={() => setShowDiff(!showDiff)}>
+            {showDiff ? (fr ? 'Masquer les changements' : 'Hide changes') : (fr ? 'Voir les changements' : 'Show changes')}
+          </Button>
+          <Button variant="ghost" size="sm" className="rounded-full" onClick={async () => {
+            try { await navigator.clipboard.writeText(block.rewritten); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard refused */ }
+          }}>
+            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}{copied ? (fr ? 'Copié' : 'Copied') : (fr ? 'Copier' : 'Copy')}
+          </Button>
+          <span className="text-[11px] text-muted">
+            {block.source === 'message' ? (fr ? 'Texte de votre message' : 'Text from your message') : block.source}
+            {block.truncated && (fr ? ' · début du document' : ' · start of the document')}
+          </span>
+        </div>
+        {block.vocabulary.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">{fr ? 'Mots de l’époque' : 'Words of the time'}</p>
+            <ul className="space-y-1">
+              {block.vocabulary.map((v, i) => (
+                <li key={i} className="text-sm text-ink-2">
+                  <del className="tc">{v.original}</del> → <ins className="tc">{v.period}</ins>
+                  {v.why && <span className="ml-1.5 text-xs text-muted">— {v.why}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {block.context_events.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-xs font-semibold text-muted">{fr ? `Repères de ${block.year}` : `${block.year} at a glance`}</p>
+            <ul className="flex flex-wrap gap-1.5">
+              {block.context_events.map((e) => (
+                <li key={e.id} title={`${e.id} · ${e.source_name ?? ''}`}
+                  className={cx('rounded-full border px-2.5 py-0.5 text-[11px] text-ink-3', e.status === 'documented_fact' ? 'border-line bg-paper' : 'hatched border-dashed border-line-2')}>
+                  {(fr && e.title_fr) || e.title}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </Card>
   )
 }

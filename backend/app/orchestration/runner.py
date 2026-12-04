@@ -113,7 +113,7 @@ async def execute_run(run_id: str, *, report_spec: dict[str, Any] | None = None)
         with session_scope() as db:
             db.get(AgentRun, run_id).intent = intent
 
-        rest = await _persist_plan(run_id, plan_for(intent, len(documents)), offset=1)
+        rest = await _persist_plan(run_id, plan_for(intent, len(documents), request), offset=1)
         await broker.publish(run_id, {"type": "plan", "intent": intent, "steps": [_step_dict(s) for s in steps + rest]})
         for step in rest:
             await _run_step(ctx, step, tokens)

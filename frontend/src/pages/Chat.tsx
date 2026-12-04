@@ -19,16 +19,16 @@ const ACCEPT = '.pdf,.docx,.txt,.md,.markdown'
 
 const SUGGESTIONS: Record<'fr' | 'en', { title: string; hint: string; prompt: string; needsDoc: boolean }[]> = {
   fr: [
-    { title: 'Résumer un document', hint: 'Points clés, dates et chiffres', prompt: 'Résume ce document et identifie les informations les plus importantes.', needsDoc: true },
-    { title: 'Trouver les contradictions', hint: 'Dates et chiffres incohérents', prompt: 'Trouve les contradictions de dates ou de chiffres.', needsDoc: true },
-    { title: 'Corriger un texte', hint: 'Orthographe et grammaire, à valider', prompt: 'Corrige les fautes d’orthographe et de grammaire.', needsDoc: true },
-    { title: 'Explorer 2006–2046', hint: 'Base de connaissances sourcée', prompt: 'Quels événements majeurs ont marqué l’IA entre 2016 et 2024 ?', needsDoc: false },
+    { title: 'Poser une question', hint: 'Qui a gagné la Coupe du monde 2018 ?', prompt: 'Qui a gagné la Coupe du monde 2018 ?', needsDoc: false },
+    { title: 'Vérifier une affirmation', hint: 'Une erreur glissée exprès, corrigée et sourcée', prompt: 'L’OMS a déclaré la COVID-19 pandémie le 11 mars 2019, non ?', needsDoc: false },
+    { title: 'Parler comme en 2008', hint: 'Le même texte, avec les mots de l’époque', prompt: 'Réécris comme en 2008 : Je fais une visio sur Zoom depuis mon smartphone, puis je poste un selfie sur les réseaux sociaux.', needsDoc: false },
+    { title: 'Analyser un document', hint: 'Résumé, points clés, dates et chiffres', prompt: 'Résume ce document et identifie les informations les plus importantes.', needsDoc: true },
   ],
   en: [
-    { title: 'Summarise a document', hint: 'Key points, dates and figures', prompt: 'Summarize this document and identify the most important information.', needsDoc: true },
-    { title: 'Find contradictions', hint: 'Inconsistent dates and figures', prompt: 'Find contradictory dates or figures.', needsDoc: true },
-    { title: 'Correct a text', hint: 'Spelling and grammar, for you to approve', prompt: 'Correct the spelling and grammar mistakes.', needsDoc: true },
-    { title: 'Explore 2006–2046', hint: 'Sourced knowledge base', prompt: 'What major events shaped AI between 2016 and 2024?', needsDoc: false },
+    { title: 'Ask a question', hint: 'Who won the 2018 World Cup?', prompt: 'Who won the 2018 World Cup?', needsDoc: false },
+    { title: 'Check a statement', hint: 'A deliberate mistake, corrected with its source', prompt: 'The WHO declared COVID-19 a pandemic on 11 March 2019, right?', needsDoc: false },
+    { title: 'Talk like in 2008', hint: 'The same text, in the words of the time', prompt: 'Rewrite as in 2008: I am on a Zoom video call from my smartphone, then I post a selfie on social media.', needsDoc: false },
+    { title: 'Analyse a document', hint: 'Summary, key points, dates and figures', prompt: 'Summarize this document and identify the most important information.', needsDoc: true },
   ],
 }
 
@@ -153,6 +153,18 @@ export default function Chat() {
     }
     navigate(location.pathname + location.search, { replace: true, state: null })
   }, [location.state]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Enrich my sources" buttons in an answer: keep the question ready, then add the document.
+  useEffect(() => {
+    const onAction = (e: Event) => {
+      const { action, question } = (e as CustomEvent<{ action: 'upload' | 'paste'; question: string }>).detail
+      setText(question)
+      if (action === 'upload') fileRef.current?.click()
+      else setPasteOpen(true)
+    }
+    window.addEventListener('docagent:action', onAction)
+    return () => window.removeEventListener('docagent:action', onAction)
+  }, [])
 
   // ---------------------------------------------------------------- documents
   const uploadFiles = async (files: FileList | File[]) => {

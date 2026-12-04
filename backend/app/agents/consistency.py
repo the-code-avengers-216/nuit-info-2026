@@ -12,6 +12,7 @@ document or the issue is discarded. Corrections are only suggested when evidence
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Literal
 
@@ -59,6 +60,29 @@ class LLMIssue(BaseModel):
 
 class LLMIssueList(BaseModel):
     issues: list[LLMIssue] = Field(default_factory=list)
+
+
+QUESTION_TAG = re.compile(r"\s*,?\s*(?:non|n'est-ce pas|n’est-ce pas|right|isn't it|no)\s*\?\s*$|\s*\?\s*$", re.IGNORECASE)
+
+
+def _words(text: str) -> frozenset[str]:
+    return frozenset(t for t in tokenize(text) if not t.isdigit())
+
+
+def _similar(a: frozenset[str], b: frozenset[str]) -> bool:
+    return bool(a and b) and len(a & b) / min(len(a), len(b)) >= 0.6
+
+
+class ClaimCheck(BaseModel):
+    claim: str = Field(description="the statement, copied from the user's message")
+    verdict: Literal["correct", "incorrect", "not_in_kb"]
+    correction: str | None = Field(default=None, description="the corrected statement, only when verdict is incorrect")
+    explanation: str = Field(description="one short sentence")
+    source_ids: list[str] = Field(default_factory=list, description="ids of the records used, e.g. EVT-2020-4010")
+
+
+class ClaimList(BaseModel):
+    claims: list[ClaimCheck] = Field(default_factory=list)
 
 
 def _prefixes(tokens: list[str]) -> set[str]:
@@ -172,14 +196,21 @@ def find_percentage_overflows(doc: DocSnapshot) -> list[dict[str, Any]]:
     return issues
 
 
-def _strong_matches(ctx: RunContext, text: str, k: int = 6) -> list:
-    """KB events that a sentence clearly refers to (title words or rare tags, places excluded)."""
+ABBREVIATION_TEXT = {"JO": "Jeux olympiques", "JOP": "Jeux olympiques et paralympiques", "CDM": "Coupe du monde"}
+ABBREVIATIONS = re.compile(r"\b(JOP?|CDM)\b")
+
+
+def _strong_matches(ctx: RunContext, text: str, k: int = 6, candidates: list[str] | None = None) -> list:
+    """KB events that a sentence clearly refers to (title words or rare tags, places excluded).
+    `candidates` (record ids) replaces the index search, e.g. with already year-filtered results."""
+    text = ABBREVIATIONS.sub(lambda m: ABBREVIATION_TEXT[m.group(1).upper()], text)
     sent_prefixes = {t[:5] for t in tokenize(text)}
     raw_lower = strip_accents(text.lower())
     distinctive = _distinctive_tags(ctx)
     out = []
-    for hit in ctx.index.search("kb", text, k=k):
-        event = ctx.kb.by_id.get(hit.id)
+    ids = candidates if candidates is not None else [hit.id for hit in ctx.index.search("kb", text, k=k)]
+    for event_id in ids:
+        event = ctx.kb.by_id.get(event_id)
         if event is None:
             continue
         places = _place_words(event)
@@ -193,6 +224,23 @@ def _strong_matches(ctx: RunContext, text: str, k: int = 6) -> list:
             out.append((len(overlap) / max(1, len(title_prefixes)) + 0.15 * len(anchors), event))
     # Strongest textual match first (stable for ties, i.e. retrieval order).
     return [e for _, e in sorted(out, key=lambda x: -x[0])]
+
+
+def _series_key(event) -> set[str]:  # noqa: ANN001
+    places = _place_words(event)
+    return {t[:5] for t in tokenize(event.title + " " + (event.title_fr or ""))
+            if len(t) >= 4 and not t.isdigit() and t not in places}
+
+
+def _series_sibling(ctx: RunContext, event, years: list[int]):  # noqa: ANN001
+    """Another edition of the same recurring event held in one of `years` (similar title, different year)."""
+    key = _series_key(event)
+    for other in ctx.kb.by_id.values():
+        if other.id != event.id and other.start_date.year in years:
+            shared = key & _series_key(other)
+            if len(shared) >= 2 and len(shared) >= 0.4 * min(len(key), len(_series_key(other)) or 1):
+                return other
+    return None
 
 
 def kb_cross_check(ctx: RunContext, doc: DocSnapshot) -> list[dict[str, Any]]:
@@ -221,6 +269,8 @@ def kb_cross_check(ctx: RunContext, doc: DocSnapshot) -> list[dict[str, Any]]:
             continue
         agreeing = [e for e in facts
                     if set(range(e.start_date.year, (e.end_date or e.start_date).year + 1)) & set(years)]
+        if not agreeing and _series_sibling(ctx, facts[0], years):
+            continue  # a recurring event (World Cup 2018 / 2022): the year is not the error, nothing certain to say
         if agreeing:
             issues.append({
                 "type": "verified", "severity": "info", "detector": "kb_check", "quote": s.text, "location": loc,
@@ -336,6 +386,8 @@ class ConsistencyAgent(Agent):
     async def run(self, ctx: RunContext, task: str) -> AgentOutput:
         if task == "missing":
             return await self._missing(ctx)
+        if task == "claims":
+            return await self._claims(ctx)
         usage = TokenUsage()
         warnings: list[str] = []
         lang = ctx.language
@@ -380,6 +432,110 @@ class ConsistencyAgent(Agent):
                    + (f"; {sum(c['total'] for c in changesets)} factual correction(s) proposed" if changesets else "") + ".")
         return AgentOutput(summary=summary, data={"issues": issues, "changesets": changesets, "compare": compare},
                            mode=mode, needs_review=bool(problems), warnings=warnings, usage=usage)
+
+    # ------------------------------------------------------------------ the user's own statements
+    async def _claims(self, ctx: RunContext) -> AgentOutput:
+        """Checks the factual statements of the chat message against the knowledge base and proposes corrections."""
+        usage = TokenUsage()
+        warnings: list[str] = []
+        fr = ctx.language == "fr"
+        # "X won in 2022 and Y in 2028 was a success" holds two claims: check each dated clause on its own.
+        clauses = re.sub(r"\s*(?:;|,?\s+(?:et|and|mais|but|puis|then)\s+)(?=[^.;]*\b(?:19|20)\d{2}\b)", ".\n\n", ctx.request)
+        message = DocSnapshot(id="message", name="message", title="", content=clauses, version_id="", structure=[],
+                              entities={}, injection_flags=[], language=ctx.language)
+        deterministic = []
+        for issue in kb_cross_check(ctx, message):
+            if issue["status"] == "verified_kb" and ctx.use_llm:
+                continue
+            ev = (issue.get("evidence") or [{}])[0]
+            if issue["status"] == "contradicted_kb":
+                loc = issue["location"]
+                a, b = loc["value_start"] - loc["start"], loc["value_end"] - loc["start"]
+                issue["suggestion"] = issue["quote"][:a] + issue["suggestion"] + issue["quote"][b:]
+                issue["reason"] = (f"D'après la base de connaissances, cela date de {ev.get('date', '')[:4]} "
+                                   f"(source : {ev.get('source_name') or ev.get('id')})." if fr else
+                                   f"According to the knowledge base this happened in {ev.get('date', '')[:4]} "
+                                   f"(source: {ev.get('source_name') or ev.get('id')}).")
+            elif issue["status"] == "verified_kb":
+                issue["reason"] = ("La date correspond à la base de connaissances (seule la date est contrôlée sans LLM)." if fr
+                                   else "The date matches the knowledge base (only the date is checked without an LLM).")
+            issue.pop("location", None)
+            deterministic.append(issue)
+
+        issues, mode = deterministic, "deterministic"
+        # The year written in a wrong statement must not hide the record that contradicts it ("COVID pandemic in 2019"):
+        # add matches searched without the year filter, plus the records found by the date check.
+        from .knowledge import parse_query_filters, search_events
+
+        events = list((ctx.results.get("knowledge.retrieve") or {}).get("events", [])[:10])
+        no_year = {k: v for k, v in parse_query_filters(ctx.request).items() if not k.startswith("year")}
+        seen = {e["id"] for e in events}
+        evidence_ids = [ev["id"] for i in deterministic for ev in i.get("evidence") or []]
+        extra = [e for e in search_events(ctx, ctx.request, k=6, filters=no_year) if e["id"] not in seen]
+        extra += [e for e in search_events(ctx, " ".join(ctx.kb.by_id[i].title for i in evidence_ids if i in ctx.kb.by_id), k=4,
+                                           filters={}) if e["id"] in evidence_ids] if evidence_ids else []
+        for e in extra:
+            if e["id"] not in seen:
+                events.append(e)
+                seen.add(e["id"])
+        if ctx.use_llm and events:
+            try:
+                records = json.dumps([{"id": e["id"], "date": e["date"], "title": e["title"], "description": e["description"],
+                                       "status": e["status"]} for e in events], ensure_ascii=False)
+                data = await self.ask_llm(
+                    ctx,
+                    instructions=(
+                        "You fact-check the statements made in the user's chat message against knowledge-base records. "
+                        "List only factual statements (not questions, opinions or instructions). For each: verdict "
+                        "'correct' if the records confirm it, 'incorrect' if a record contradicts it (wrong date, winner, "
+                        "place, figure, or a future/scheduled event presented as already done), 'not_in_kb' if no record "
+                        "covers it. For 'incorrect', give the correct information in `correction`, phrased as the "
+                        "corrected statement. Use only the records given; never use outside knowledge. Return an empty "
+                        "list when the message contains no factual statement."),
+                    content=f"USER MESSAGE:\n<<<\n{ctx.request}\n>>>\n\nKNOWLEDGE-BASE RECORDS (JSON):\n{records}",
+                    schema=ClaimList, usage=usage, max_tokens=1500,
+                )
+                llm_issues = []
+                for c in data.get("claims", []):
+                    ids = [i.removeprefix("K:") for i in c.get("source_ids", [])]
+                    evidence = [ctx.kb.by_id[i].citation() for i in ids if i in ctx.kb.by_id]
+                    status = {"correct": "verified_kb", "incorrect": "contradicted_kb", "not_in_kb": "insufficient_info"}[c["verdict"]]
+                    if status != "insufficient_info" and not evidence:
+                        status = "needs_review"  # a verdict without a record behind it is not shown as verified/contradicted
+                    llm_issues.append({
+                        "type": "possible_factual_error" if status == "contradicted_kb" else "statement",
+                        "severity": "high" if status == "contradicted_kb" else "info", "detector": "llm",
+                        "quote": c["claim"], "reason": c["explanation"], "status": status, "evidence": evidence,
+                        "suggestion": c.get("correction") if status == "contradicted_kb" else None,
+                    })
+                # Keep what the model missed: a future event told as done (always), and date contradictions
+                # (when it found none), each replacing its vaguer verdict on the same statement.
+                firm = {_words(i["quote"]) for i in llm_issues if i["status"] == "contradicted_kb"}
+                found = [i for i in deterministic if i.get("reason_key") == "future_as_fact"
+                         and not any(_similar(_words(i["quote"]), w) for w in firm)]
+                if not firm:
+                    found += [i for i in deterministic if i["status"] == "contradicted_kb"]
+                covered = {_words(i["quote"]) for i in found}
+                llm_issues = [i for i in llm_issues if not (i["status"] in ("insufficient_info", "needs_review", "verified_kb")
+                                                            and any(_similar(_words(i["quote"]), w) for w in covered))]
+                llm_issues += found
+                issues = llm_issues
+                mode = "llm+deterministic"
+            except LLMError as exc:
+                warnings.append(self.fallback_warning(exc))
+                mode = "heuristic_fallback"
+
+        for i, issue in enumerate(issues):
+            issue["id"] = f"C{i + 1}"
+            issue.setdefault("reason", explain(issue, ctx.language))
+            if issue.get("suggestion"):  # "…, non ?" is part of the question, not of the corrected fact
+                issue["suggestion"] = QUESTION_TAG.sub(".", issue["suggestion"].strip())
+        wrong = sum(1 for i in issues if i["status"] == "contradicted_kb")
+        used_ids = {ev["id"] for i in issues for ev in i.get("evidence") or []}
+        return AgentOutput(summary=f"{len(issues)} statement(s) checked in the message, {wrong} contradicted by the knowledge base.",
+                           data={"issues": issues, "claims": True, "changesets": [],
+                                 "events": [e for e in events if e["id"] in used_ids]},
+                           mode=mode, warnings=warnings, usage=usage)
 
     async def _llm_issues(self, ctx: RunContext, usage: TokenUsage, compare: bool) -> tuple[list[dict[str, Any]], int]:
         docs_text = "\n\n".join(self.doc_block(ctx, d, ctx.max_context_chars // max(1, len(ctx.documents)))

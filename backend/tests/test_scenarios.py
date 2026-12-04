@@ -154,3 +154,68 @@ def test_scenario6_human_review_and_export(client):
     for fmt, magic in (("pdf", b"%PDF"), ("docx", b"PK"), ("md", b"#"), ("txt", b"")):
         res = client.get(f"/api/documents/{doc['id']}/export?format={fmt}")
         assert res.status_code == 200 and res.content.startswith(magic)
+
+
+# ---------------------------------------------------------------- chat answers, claim checks, period rewriting
+def test_kb_question_is_answered_directly_with_only_the_used_sources(client):
+    run, msg = _ask(client, "Qui a gagné la Coupe du monde 2018 ?", [])
+    assert run["intent"] == "kb_research"
+    text = _block(msg, "text")["text"]
+    assert "France" in text and "[K:EVT-2018-4059]" in text
+    assert "enregistrement" not in text  # answers, does not describe the base
+    kb = _block(msg, "knowledge")
+    assert kb["compact"] is True and [e["id"] for e in kb["events"]] == ["EVT-2018-4059"]
+    assert _block(msg, "action") is None
+
+
+def test_unknown_question_proposes_to_add_a_document(client):
+    run, msg = _ask(client, "Qui a remporté la CAN 2019 ?", [])
+    assert run["status"] == "completed"
+    assert _block(msg, "knowledge") is None
+    action = _block(msg, "action")
+    assert action and action["action"] == "upload" and action["question"] == "Qui a remporté la CAN 2019 ?"
+
+
+def test_future_event_is_not_answered_as_a_fact(client):
+    _, msg = _ask(client, "Qui a gagné la Coupe du monde 2026 ?", [])
+    text = _block(msg, "text")["text"]
+    assert "pas encore un fait" in text and "EVT-2026-5001" in text
+
+
+def test_wrong_statement_in_the_message_is_corrected(client):
+    run, msg = _ask(client, "La pandémie de COVID-19 a été déclarée par l'OMS le 11 mars 2019.", [])
+    steps = [s["agent"] + "." + s["task"] for s in run["steps"]]
+    assert "consistency.claims" in steps
+    issues = _block(msg, "issues")
+    assert issues["claims"] is True
+    wrong = [i for i in issues["items"] if i["status"] == "contradicted_kb"]
+    assert wrong and "2020" in wrong[0]["suggestion"] and wrong[0]["evidence"][0]["id"] == "EVT-2020-4010"
+    assert "correction" in _block(msg, "text")["text"].lower()
+
+
+def test_each_claim_of_a_sentence_is_checked(client):
+    run, msg = _ask(client, "La France a gagné la Coupe du monde 2022 et les JO de Los Angeles 2028 ont été un succès.", [])
+    by_status = {i["status"]: i for i in _block(msg, "issues")["items"]}
+    # Demo mode cannot judge who won; it must not "correct" 2022 into 2018 (another World Cup edition).
+    assert "contradicted_kb" not in by_status or by_status["contradicted_kb"]["evidence"][0]["id"] != "EVT-2018-4059"
+    assert by_status["unsupported"]["evidence"][0]["id"] == "EVT-2028-5021"  # a scheduled event told as done
+
+
+def test_period_rewrite_past_and_imagined(client):
+    run, msg = _ask(client, "Réécris ce texte comme en 2008 : J'ai posté un selfie sur les réseaux sociaux depuis mon smartphone.", [])
+    assert run["intent"] == "period_rewrite"
+    block = _block(msg, "period_rewrite")
+    assert block["year"] == 2008 and block["era"] == "past"
+    assert "smartphone" not in block["rewritten"] and "selfie" not in block["rewritten"]
+    assert block["vocabulary"] and block["diff"]
+
+    _, msg = _ask(client, "Écris comme on parlera en 2040 : je prends ma voiture électrique.", [])
+    block = _block(msg, "period_rewrite")
+    assert block["era"] == "imagined" and "autonome" in block["rewritten"]
+    assert "imaginée" in _block(msg, "text")["text"]
+
+
+def test_period_rewrite_without_text_asks_for_it(client):
+    run, msg = _ask(client, "Reformule comme en 2010", [])
+    assert run["intent"] == "period_rewrite"
+    assert _block(msg, "period_rewrite") is None and "2010" in _block(msg, "text")["text"]

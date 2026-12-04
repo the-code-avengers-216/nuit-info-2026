@@ -20,6 +20,7 @@ from app.llm.prompts import system_prompt
 from app.services.changes import ProposedChange, create_changeset, current_version, serialize_changeset, word_diff
 
 from .base import Agent, AgentOutput, RunContext
+from .period_style import era, parse_period_request, rule_rewrite, year_context
 
 # --------------------------------------------------------------------------- shared lexical resources
 PROPER_NOUNS = {
@@ -242,6 +243,18 @@ class CorrectionList(BaseModel):
     corrections: list[CorrectionItem] = Field(default_factory=list)
 
 
+class PeriodWord(BaseModel):
+    original: str
+    period: str
+    why: str = ""
+
+
+class PeriodLLM(BaseModel):
+    rewritten: str = Field(description="the full rewritten text")
+    vocabulary: list[PeriodWord] = Field(default_factory=list)
+    note: str = Field(default="", description="one sentence on the style of that year")
+
+
 class RewriteLLM(BaseModel):
     rewritten: str = Field(description="the rewritten section body, Markdown allowed, no heading line")
     explanation: str
@@ -318,7 +331,67 @@ class WritingAgent(Agent):
     async def run(self, ctx: RunContext, task: str) -> AgentOutput:
         if task == "rewrite":
             return await self._rewrite(ctx)
+        if task == "period":
+            return await self._period(ctx)
         return await self._correct(ctx)
+
+    # ------------------------------------------------------------------ period rewriting
+    async def _period(self, ctx: RunContext) -> AgentOutput:
+        """Rewrites a text with the vocabulary and tone of a given year. Nothing is saved: it is a proposal."""
+        usage = TokenUsage()
+        warnings: list[str] = []
+        year, text = parse_period_request(ctx.request)
+        source, truncated = "message", False
+        if not text and ctx.documents:
+            doc = ctx.documents[0]
+            text, source = doc.content, doc.name
+            if len(text) > 4000:
+                cut = text.rfind("\n\n", 0, 4000)
+                text, truncated = text[: cut if cut > 1000 else 4000], True
+        if year is None:
+            return AgentOutput(summary="No year found in the request.", data={"needs": "year"}, mode="deterministic")
+        if not text:
+            return AgentOutput(summary="No text to rewrite.", data={"needs": "text", "year": year}, mode="deterministic")
+
+        lang = detect_language(text)
+        period = era(year)
+        context = year_context(ctx.kb, year)
+        rewritten, vocabulary = rule_rewrite(text, year, lang)
+        note, mode = "", "heuristic"
+        if ctx.use_llm:
+            try:
+                horizon = ("This year is in the future: write an imagined, plausible projection based on today's trends and "
+                           "the scheduled events or scenarios listed; stay modest and never present it as certain."
+                           if period == "imagined" else
+                           f"This is the real past: only use words, products and expressions that existed in {year}.")
+                facts = "\n".join(f"- {e['date']} — {e.get('title_fr') if lang == 'fr' and e.get('title_fr') else e['title']} ({e['status']})"
+                                  for e in context) or "(none)"
+                data = await self.ask_llm(
+                    ctx,
+                    instructions=(
+                        f"Rewrite the text as people would have written it in {year}. {horizon} Use the vocabulary, "
+                        "technologies, brands, expressions and tone that were common then, and replace anachronisms "
+                        "(things that did not exist yet or had another name, and words that existed but only became common "
+                        "later, such as 'selfie' before 2013) with what people used at the time. Keep the "
+                        f"meaning, the grammatical person, the language of the original text ({'French' if lang == 'fr' else 'English'}) "
+                        "and roughly the same length. One or two period-typical expressions are welcome, without caricature. "
+                        "Do not add facts; you may lightly echo the year's context below. `vocabulary`: the main wording "
+                        f"changes (original, period wording, short why). `note`: one sentence on how people wrote in {year}."),
+                    content=f"CONTEXT OF {year} (knowledge base):\n{facts}\n\nTEXT TO REWRITE:\n<<<\n{text}\n>>>",
+                    schema=PeriodLLM, usage=usage, max_tokens=4000,
+                )
+                rewritten = (data.get("rewritten") or "").strip() or rewritten
+                vocabulary = [v for v in data.get("vocabulary", []) if v.get("original") and v.get("period")][:12]
+                note, mode = data.get("note", ""), "llm"
+            except LLMError as exc:
+                warnings.append(self.fallback_warning(exc))
+                mode = "heuristic_fallback"
+        return AgentOutput(
+            summary=f"Text rewritten as in {year} ({period}); {len(vocabulary)} wording change(s).",
+            data={"year": year, "era": period, "original": text, "rewritten": rewritten,
+                  "diff": word_diff(text, rewritten), "vocabulary": vocabulary, "context_events": context,
+                  "source": source, "truncated": truncated, "language": lang, "note": note, "mode": mode},
+            mode=mode, warnings=warnings, usage=usage)
 
     # ------------------------------------------------------------------ corrections
     async def _correct(self, ctx: RunContext) -> AgentOutput:
