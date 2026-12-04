@@ -2,7 +2,7 @@
 
 **Nuit de l'Info 2026 · Quicky Prime challenge** · Team *The Code Avengers_216*
 
-DocAgent is a document workspace, not a chat clone. Upload PDF, DOCX, TXT or Markdown files and ask in plain language. Seven specialised agents then analyse, correct, verify, research and write. You watch each step live, and **no change is applied to a document until you approve it**.
+DocAgent is the **ch2 · Doc Agent** challenge of the Open Space museum. It is a chat interface that looks like the museum: one input bar, one **+** button for documents, and the answers. Upload PDF, DOCX, TXT or Markdown files and ask in plain language. Seven specialised agents then analyse, correct, verify, research and write. You watch each step live, and **no change is applied to a document until you approve it**.
 
 - **Seven real agents** each have their own role, prompt and output schema: Orchestrator, Document Analysis, Writing & Correction, Consistency & Verification, Knowledge & Research, Report Generation, Final Review. Each step's status comes from the backend over server-sent events, and the UI shows only what the backend reports.
 - **Human in the loop.**
@@ -76,7 +76,7 @@ Any other OpenAI-compatible server (OpenAI, Ollama, LM Studio, vLLM) works with 
 
 ## Demo scenarios
 
-The dashboard launches the six challenge scenarios. Each one prepares real inputs: a sample document converted to DOCX, PDF or TXT goes through the real upload validation and extraction. The real agents then run on it, and no result is pre-recorded. The script for presenting them is in **[docs/DEMO.md](docs/DEMO.md)**.
+The **Scénarios de démo** page (in the sidebar) launches the six challenge scenarios. Each one prepares real inputs: a sample document converted to DOCX, PDF or TXT goes through the real upload validation and extraction. The real agents then run on it, and no result is pre-recorded. The script for presenting them is in **[docs/DEMO.md](docs/DEMO.md)**.
 
 | # | Scenario | What it shows |
 |---|---|---|
@@ -102,6 +102,7 @@ The dashboard launches the six challenge scenarios. Each one prepares real input
 | Exports DOCX / PDF / MD / TXT | ✅ Implemented | python-docx, ReportLab |
 | Knowledge base 2006–2046 (338 records) + explorer | ✅ Implemented | Loader rules enforced by tests |
 | Bilingual interface FR / EN | ✅ Implemented | French by default |
+| Open Space visual charter, light/dark, iframe embedding | ✅ Implemented | `?theme=`, `FRAME_ANCESTORS`, `docagent:close` message — see docs/INTEGRATION.md |
 | LLM-quality summaries, rewrites, semantic contradictions, report prose | ⚙️ Needs configuration | Requires `GROQ_API_KEY` + `GROQ_MODEL` (or an OpenAI-compatible server) |
 | Public deployment of the API | ⚙️ Needs configuration | Deploy the Docker image (Render, Railway, HF Spaces…) and set `API_BASE_URL` for GitHub Pages |
 | KB source links | ⚠️ Partly verified | URLs were authored by hand; politics links were HTTP-checked, others are marked `source_cited` |
@@ -120,7 +121,7 @@ React (Vite, Tailwind)  ──REST + SSE──▶  FastAPI
                                            └─ LLM provider layer: Groq SDK · OpenAI-compatible · demo
 ```
 
-Details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** · Privacy and compliance: **[docs/PRIVACY.md](docs/PRIVACY.md)**
+Details: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** · Privacy and compliance: **[docs/PRIVACY.md](docs/PRIVACY.md)** · Embedding in the Open Space: **[docs/INTEGRATION.md](docs/INTEGRATION.md)**
 
 ## Deployment
 

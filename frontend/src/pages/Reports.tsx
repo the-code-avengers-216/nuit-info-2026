@@ -60,7 +60,7 @@ export default function Reports() {
     setBusy(true); setError(null)
     try {
       const res = await api.generateReport(spec, docIds)
-      navigate(`/workspace/${res.conversation_id}?run=${res.run_id}`)
+      navigate(`/c/${res.conversation_id}?run=${res.run_id}`)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
     } finally { setBusy(false) }

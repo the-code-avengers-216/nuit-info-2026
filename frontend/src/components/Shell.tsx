@@ -1,80 +1,178 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
-import { BookOpenText, Bot, LayoutDashboard, MessagesSquare, ScrollText, Settings, ServerCrash, Sparkles, Zap } from 'lucide-react'
+import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowLeft, BookOpenText, Bot, Menu, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, ServerCrash,
+  Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { api } from '../lib/api'
 import { useApp } from '../lib/app-context'
-import { useI18n, type Key } from '../lib/i18n'
+import { closeEmbed, isEmbedded, isFramed } from '../lib/embed'
+import { useI18n } from '../lib/i18n'
 import { Button, cx } from './ui'
 
-const NAV: { to: string; icon: typeof LayoutDashboard; key: Key }[] = [
-  { to: '/', icon: LayoutDashboard, key: 'nav.dashboard' },
-  { to: '/workspace', icon: MessagesSquare, key: 'nav.workspace' },
-  { to: '/knowledge', icon: BookOpenText, key: 'nav.knowledge' },
-  { to: '/reports', icon: ScrollText, key: 'nav.reports' },
-  { to: '/agents', icon: Bot, key: 'nav.agents' },
-  { to: '/settings', icon: Settings, key: 'nav.settings' },
+const TOOLS = [
+  { to: '/scenarios', icon: PlayCircle, label: { fr: 'Scénarios de démo', en: 'Demo scenarios' } },
+  { to: '/knowledge', icon: BookOpenText, label: { fr: 'Base de connaissances', en: 'Knowledge base' } },
+  { to: '/reports', icon: ScrollText, label: { fr: 'Rapports', en: 'Reports' } },
+  { to: '/agents', icon: Bot, label: { fr: 'Agents', en: 'Agents' } },
+  { to: '/settings', icon: Settings, label: { fr: 'Paramètres', en: 'Settings' } },
 ]
 
-export function Logo({ compact = false }: { compact?: boolean }) {
+/** Wordmark: DocAgent is challenge ch2 of the Open Space, hence the challenge-amber tag. */
+export function Logo() {
   return (
-    <div className="flex items-center gap-2">
-      <svg viewBox="0 0 64 64" className="size-8 shrink-0" aria-hidden>
-        <rect width="64" height="64" rx="14" fill="#F6F3EC" />
-        <path d="M18 14h17l11 11v25H18z" fill="#121826" />
-        <path d="M35 14v11h11" fill="#3c465c" />
-        <circle cx="25" cy="38" r="4" fill="#E8875A" /><circle cx="39" cy="38" r="4" fill="#6CC49A" /><circle cx="32" cy="27" r="4" fill="#7FA8D6" />
-        <path d="M25 38l7-11 7 11" stroke="#F6F3EC" strokeWidth="2" fill="none" />
-      </svg>
-      {!compact && <span className="font-display text-xl font-semibold tracking-tight text-paper">DocAgent</span>}
-    </div>
+    <span className="flex items-center gap-2">
+      <span className="rounded-full border-2 border-accent bg-accent-soft px-1.5 text-[11px] font-semibold leading-5 text-accent-ink">ch2</span>
+      <span className="text-[15px] font-semibold tracking-tight text-ink">DocAgent</span>
+    </span>
+  )
+}
+
+function IconButton({ title, onClick, children }: { title: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" title={title} aria-label={title} onClick={onClick}
+      className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-card hover:text-ink">{children}</button>
   )
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { t, lang, setLang } = useI18n()
-  const { health } = useApp()
+  const { lang } = useI18n()
+  const location = useLocation()
+  const [open, setOpen] = useState(() => !isEmbedded && localStorage.getItem('docagent.sidebar') !== 'closed')
+  const [mobileOpen, setMobileOpen] = useState(false)
+  useEffect(() => { setMobileOpen(false) }, [location.pathname])
+  const toggle = (value: boolean) => { setOpen(value); localStorage.setItem('docagent.sidebar', value ? 'open' : 'closed') }
+
   return (
-    <div className="flex h-full min-h-0 overflow-clip">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-card focus:p-2">Skip to content</a>
-      <nav className="flex w-[68px] shrink-0 flex-col items-center gap-1 bg-ink py-4 lg:w-56 lg:items-stretch lg:px-3" aria-label="Main">
-        <div className="mb-6 px-1 lg:px-2"><span className="lg:hidden"><Logo compact /></span><span className="hidden lg:block"><Logo /></span></div>
-        {NAV.map(({ to, icon: Icon, key }) => (
-          <NavLink key={to} to={to} end={to === '/'} title={t(key)}
-            className={({ isActive }) => cx('group flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors',
-              isActive ? 'bg-paper/10 text-paper' : 'text-paper/60 hover:bg-paper/5 hover:text-paper')}>
-            <Icon className="size-[18px] shrink-0" /><span className="hidden lg:inline">{t(key)}</span>
+    <div className="flex h-full min-h-0 overflow-clip bg-paper">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded focus:bg-card focus:p-2">
+        {lang === 'fr' ? 'Aller au contenu' : 'Skip to content'}
+      </a>
+      <aside className={cx('hidden shrink-0 flex-col border-r border-line bg-paper-2 md:flex', open ? 'w-64' : 'w-14')}>
+        {open ? <SidebarContent onCollapse={() => toggle(false)} /> : <Rail onExpand={() => toggle(true)} />}
+      </aside>
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true">
+          <div className="absolute inset-0 bg-ink/30" onClick={() => setMobileOpen(false)} />
+          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-paper-2">
+            <SidebarContent onCollapse={() => setMobileOpen(false)} mobile />
+          </aside>
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <EnvBadge />
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
+          <span className="md:hidden"><IconButton title="Menu" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton></span>
+          <span className="md:hidden"><Logo /></span>
+          <ModeChip />
+          {isFramed && (
+            <Button variant="outline" size="sm" className="ml-auto rounded-full" onClick={closeEmbed}>
+              <ArrowLeft className="size-3.5" />{lang === 'fr' ? 'Retour à l’Open Space' : 'Back to Open Space'}
+            </Button>
+          )}
+        </header>
+        <main id="main" className="min-h-0 flex-1 overflow-clip">{children}</main>
+      </div>
+    </div>
+  )
+}
+
+/** Always-visible statement of where answers come from: demo rules or a real LLM. */
+function ModeChip() {
+  const { health } = useApp()
+  const { t } = useI18n()
+  if (!health) return null
+  const mock = health.llm.is_mock
+  return (
+    <span role="status" title={mock ? t('mode.demo') : `${health.llm.provider} · ${health.llm.model}`}
+      className={cx('inline-flex max-w-[60vw] items-center gap-1.5 truncate rounded-full border px-2.5 py-0.5 text-xs font-medium',
+        mock ? 'border-pending/50 bg-pending-soft text-pending-ink' : 'border-verify/40 bg-verify-soft text-verify')}>
+      <span className={cx('size-1.5 shrink-0 rounded-full', mock ? 'bg-pending' : 'bg-verify')} aria-hidden />
+      <span className="truncate">{mock ? t('mode.demo') : `${t('mode.live')} · ${health.llm.model}`}</span>
+    </span>
+  )
+}
+
+function SidebarContent({ onCollapse, mobile = false }: { onCollapse: () => void; mobile?: boolean }) {
+  const { lang, setLang } = useI18n()
+  const { conversations, refreshConversations } = useApp()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const current = (matchPath('/c/:id', pathname) ?? matchPath('/workspace/:id', pathname))?.params.id
+  const fr = lang === 'fr'
+  return (
+    <>
+      <div className="flex h-12 shrink-0 items-center justify-between pl-4 pr-2">
+        <Link to="/" aria-label="DocAgent"><Logo /></Link>
+        <IconButton title={fr ? 'Fermer le menu' : 'Close sidebar'} onClick={onCollapse}>
+          {mobile ? <X className="size-5" /> : <PanelLeftClose className="size-5" />}
+        </IconButton>
+      </div>
+      <div className="px-3 pt-1">
+        <button type="button" onClick={() => navigate('/')}
+          className="flex w-full items-center gap-2 rounded-full border-2 border-ink bg-card px-3.5 py-2 text-sm font-medium text-ink hover:bg-paper">
+          <SquarePen className="size-4" />{fr ? 'Nouvelle conversation' : 'New conversation'}
+        </button>
+      </div>
+      <nav className="scroll-thin mt-4 min-h-0 flex-1 overflow-y-auto px-2" aria-label={fr ? 'Historique' : 'History'}>
+        <p className="px-2 pb-1 text-xs font-medium text-muted">{fr ? 'Historique' : 'History'}</p>
+        <ul className="space-y-0.5">
+          {conversations.map((c) => (
+            <li key={c.id} className="group relative">
+              <Link to={`/c/${c.id}`} title={c.title} aria-current={c.id === current ? 'page' : undefined}
+                className={cx('block truncate rounded-lg py-2 pl-2.5 pr-8 text-sm',
+                  c.id === current ? 'bg-card font-medium text-ink' : 'text-ink-3 hover:bg-card/70 hover:text-ink')}>{c.title}</Link>
+              <button type="button" title={fr ? 'Supprimer' : 'Delete'} aria-label={`${fr ? 'Supprimer' : 'Delete'} — ${c.title}`}
+                onClick={async () => {
+                  await api.deleteConversation(c.id).catch(() => {})
+                  await refreshConversations()
+                  if (c.id === current) navigate('/')
+                }}
+                className="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-muted opacity-0 hover:text-conflict focus:opacity-100 group-hover:opacity-100">
+                <Trash2 className="size-3.5" />
+              </button>
+            </li>
+          ))}
+          {conversations.length === 0 && <li className="px-2.5 py-1 text-xs text-muted">{fr ? 'Aucune conversation pour l’instant.' : 'No conversation yet.'}</li>}
+        </ul>
+      </nav>
+      <div className="shrink-0 border-t border-line px-2 py-2">
+        {TOOLS.map(({ to, icon: Icon, label }) => (
+          <NavLink key={to} to={to}
+            className={({ isActive }) => cx('flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm',
+              isActive ? 'bg-card font-medium text-ink' : 'text-ink-3 hover:bg-card/70 hover:text-ink')}>
+            <Icon className="size-4 shrink-0" />{label[lang]}
           </NavLink>
         ))}
-        <div className="mt-auto flex flex-col items-center gap-3 lg:items-stretch">
-          {health && (
-            <div className={cx('rounded-lg border px-2 py-2 text-[11px] leading-tight lg:px-3',
-              health.llm.is_mock ? 'border-pending/40 text-[#f3c77b]' : 'border-verify/50 text-[#8fd6b0]')}
-              title={health.llm.is_mock ? t('mode.demo') : `${health.llm.provider} · ${health.llm.model}`}>
-              <div className="flex items-center gap-1.5 font-semibold">
-                {health.llm.is_mock ? <Sparkles className="size-3.5" /> : <Zap className="size-3.5" />}
-                <span className="hidden lg:inline">{health.llm.is_mock ? t('mode.demo.short') : t('mode.live')}</span>
-              </div>
-              {!health.llm.is_mock && <div className="mt-0.5 hidden truncate font-mono text-paper/60 lg:block">{health.llm.model}</div>}
-            </div>
-          )}
-          <div className="flex overflow-hidden rounded-lg border border-paper/15 text-xs" role="group" aria-label="Language">
+        <div className="mt-2 flex items-center justify-between px-2.5">
+          <span className="text-xs text-muted">{fr ? 'Langue' : 'Language'}</span>
+          <div className="flex overflow-hidden rounded-full border border-line text-xs" role="group" aria-label={fr ? 'Langue' : 'Language'}>
             {(['fr', 'en'] as const).map((l) => (
-              <button key={l} onClick={() => setLang(l)} aria-pressed={lang === l}
-                className={cx('flex-1 px-2 py-1.5 uppercase', lang === l ? 'bg-paper text-ink' : 'text-paper/60 hover:text-paper')}>{l}</button>
+              <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}
+                className={cx('px-2.5 py-1 uppercase', lang === l ? 'bg-ink text-paper' : 'text-ink-3 hover:text-ink')}>{l}</button>
             ))}
           </div>
         </div>
-      </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <EnvBadge />
-        {health?.llm.is_mock && (
-          <div className="flex items-center gap-2 border-b border-pending/30 bg-pending-soft px-4 py-1.5 text-xs text-[#6e4a10]" role="status">
-            <Sparkles className="size-3.5" /><strong>{t('mode.demo')}</strong>
-            <span className="hidden md:inline">— {lang === 'fr'
-              ? 'les résultats proviennent de règles déterministes et d’heuristiques, signalées sur chaque étape.'
-              : 'results come from deterministic rules and heuristics, labelled on every step.'}</span>
-          </div>
-        )}
-        <main id="main" className="min-h-0 flex-1 overflow-clip">{children}</main>
+      </div>
+    </>
+  )
+}
+
+/** Collapsed desktop sidebar: icons only. */
+function Rail({ onExpand }: { onExpand: () => void }) {
+  const { lang } = useI18n()
+  const navigate = useNavigate()
+  const fr = lang === 'fr'
+  return (
+    <div className="flex h-full flex-col items-center gap-1 py-1.5">
+      <IconButton title={fr ? 'Ouvrir le menu' : 'Open sidebar'} onClick={onExpand}><PanelLeftOpen className="size-5" /></IconButton>
+      <IconButton title={fr ? 'Nouvelle conversation' : 'New conversation'} onClick={() => navigate('/')}><SquarePen className="size-5" /></IconButton>
+      <div className="mt-auto flex flex-col items-center gap-1">
+        {TOOLS.map(({ to, icon: Icon, label }) => (
+          <NavLink key={to} to={to} title={label[lang]} aria-label={label[lang]}
+            className={({ isActive }) => cx('flex size-9 items-center justify-center rounded-full',
+              isActive ? 'bg-card text-ink' : 'text-ink-3 hover:bg-card hover:text-ink')}>
+            <Icon className="size-[18px]" />
+          </NavLink>
+        ))}
       </div>
     </div>
   )
@@ -89,7 +187,7 @@ function EnvBadge() {
     }).catch(() => {})
   }, [])
   if (!label) return null
-  return <p className="bg-[#ffd84d] px-4 py-1 text-center text-xs font-semibold text-ink" role="status">Environnement {label}</p>
+  return <p className="bg-accent-soft px-4 py-1 text-center text-xs font-semibold text-accent-ink" role="status">Environnement {label}</p>
 }
 
 export function OfflineScreen() {
@@ -97,10 +195,10 @@ export function OfflineScreen() {
   const { refreshHealth } = useApp()
   const [busy, setBusy] = useState(false)
   return (
-    <div className="grain flex h-full items-center justify-center p-6">
-      <div className="max-w-lg rounded-2xl border border-line bg-card p-8 shadow-sm">
+    <div className="flex h-full items-center justify-center bg-paper p-6">
+      <div className="max-w-lg rounded-[14px] border border-line bg-card p-8">
         <ServerCrash className="mb-4 size-10 text-conflict" />
-        <h1 className="font-display text-2xl font-semibold">{t('offline.title')}</h1>
+        <h1 className="text-2xl font-semibold">{t('offline.title')}</h1>
         <p className="mt-2 text-sm text-ink-3">{t('offline.body')}</p>
         <pre className="mt-4 overflow-x-auto rounded-lg bg-ink p-3 font-mono text-xs text-paper">{`cd backend
 python -m venv .venv && .venv/Scripts/activate   # Windows

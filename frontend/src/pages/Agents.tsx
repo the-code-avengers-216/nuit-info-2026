@@ -93,7 +93,7 @@ export default function Agents() {
               <Card className="p-4">
                 <AgentRelay steps={steps} status={status} intent={selected.intent} request={selected.request} />
                 {selected.error && <p className="mt-2 text-xs text-conflict">{selected.error}</p>}
-                {selected.conversation_id && <Link to={`/workspace/${selected.conversation_id}`} className="mt-3 inline-block text-xs text-info underline">{t('common.open')} →</Link>}
+                {selected.conversation_id && <Link to={`/c/${selected.conversation_id}`} className="mt-3 inline-block text-xs text-info underline">{t('common.open')} →</Link>}
               </Card>
             ) : <Empty title={t('ag.empty')} />}
           </div>

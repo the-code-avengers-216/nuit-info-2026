@@ -12,7 +12,7 @@ export function PromptCorrectionCard({ check, onDecision }:
   const [draft, setDraft] = useState(check.suggestion)
   return (
     <Card className="animate-fade-up overflow-hidden border-ag-writing/40">
-      <div className="flex items-center justify-between gap-2 bg-[#f4effb] px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 bg-ai-soft px-4 py-2.5">
         <div className="flex items-center gap-2 text-sm font-semibold text-ag-writing"><Wand2 className="size-4" />{t('pc.title')}</div>
         <ModeTag mode={check.mode} />
       </div>

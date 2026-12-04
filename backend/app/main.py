@@ -54,12 +54,18 @@ def create_app() -> FastAPI:
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origin_list, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type"])
 
+    frame_ancestors = " ".join(settings.frame_ancestor_list)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
-        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        if frame_ancestors:
+            # An allow-list cannot be expressed with X-Frame-Options: CSP frame-ancestors replaces it.
+            response.headers.setdefault("Content-Security-Policy", f"frame-ancestors 'self' {frame_ancestors}")
+        else:
+            response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         return response
 
     @app.exception_handler(Exception)

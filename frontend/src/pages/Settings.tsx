@@ -60,7 +60,7 @@ export default function SettingsPage() {
               }}>{loadingModels && <Spinner />}{t('set.load_models')}</Button>
             </div>
             {test && (
-              <div className={cx('mt-3 rounded-lg border px-3 py-2 text-sm', test.ok ? 'border-verify/40 bg-verify-soft text-verify' : 'border-conflict/40 bg-conflict-soft text-[#7a2a22]')}>
+              <div className={cx('mt-3 rounded-lg border px-3 py-2 text-sm', test.ok ? 'border-verify/40 bg-verify-soft text-verify' : 'border-conflict/40 bg-conflict-soft text-conflict-ink')}>
                 <p className="flex items-center gap-1.5 font-semibold">{test.ok ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
                   {test.ok ? (lang === 'fr' ? 'Connexion réussie' : 'Connection successful') : (lang === 'fr' ? 'Échec du test' : 'Test failed')}</p>
                 {test.error && <p className="text-xs">{test.error}{test.code && <span className="font-mono"> ({test.code})</span>}</p>}

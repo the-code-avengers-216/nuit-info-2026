@@ -6,7 +6,7 @@ import { AGENTS, INTENT_LABELS } from '../lib/agents'
 import { useApp } from '../lib/app-context'
 import { useI18n } from '../lib/i18n'
 import { Alert, Button, Card, Chip, Empty, Eyebrow, Spinner, Stat, StatusPill, cx, formatDate } from '../components/ui'
-import type { WorkspaceNavState } from './Workspace'
+import type { WorkspaceNavState } from './Chat'
 import type { ReportsNavState } from './Reports'
 
 interface DashboardData {
@@ -45,7 +45,7 @@ export default function Dashboard() {
         navigate('/reports', { state })
       } else {
         const state: WorkspaceNavState = { prefill: s.prompt[lang], documentIds, autoSend: true }
-        navigate('/workspace', { state })
+        navigate('/', { state })
       }
     } catch (e) {
       setError(e instanceof ApiError ? e.message : String(e))
@@ -75,7 +75,7 @@ export default function Dashboard() {
             <h1 className="mt-2 font-display text-4xl font-semibold leading-tight text-ink md:text-5xl">{t('dash.hello')}</h1>
             <p className="mt-3 text-base text-ink-3">{t('dash.sub')}</p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => navigate('/workspace')}><MessageSquarePlus className="size-4" />{t('dash.new_conv')}</Button>
+              <Button variant="primary" onClick={() => navigate('/')}><MessageSquarePlus className="size-4" />{t('dash.new_conv')}</Button>
               <Button variant="outline" onClick={() => fileRef.current?.click()}><FileUp className="size-4" />{t('dash.upload')}</Button>
               <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.md,.markdown" className="sr-only" onChange={(e) => upload(e.target.files)} />
               <Button variant="outline" onClick={() => navigate('/reports')}><ScrollText className="size-4" />{t('dash.report')}</Button>
@@ -169,7 +169,7 @@ export default function Dashboard() {
               <ul className="space-y-1.5">
                 {data.recent_conversations.map((c) => (
                   <li key={c.id}>
-                    <Link to={`/workspace/${c.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-3 py-2 hover:border-line-2">
+                    <Link to={`/c/${c.id}`} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-card px-3 py-2 hover:border-line-2">
                       <span className="truncate text-sm text-ink-2">{c.title}</span><ArrowRight className="size-3.5 shrink-0 text-muted" />
                     </Link>
                   </li>

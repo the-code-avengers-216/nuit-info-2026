@@ -79,6 +79,14 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
+    # Sites allowed to show DocAgent in an <iframe> (e.g. the Open Space museum), comma-separated origins.
+    # Empty = same origin only.
+    frame_ancestors: str = ""
+
+    @property
+    def frame_ancestor_list(self) -> list[str]:
+        return [o.strip() for o in self.frame_ancestors.split(",") if o.strip()]
+
     @property
     def resolved_database_url(self) -> str:
         if self.database_url:

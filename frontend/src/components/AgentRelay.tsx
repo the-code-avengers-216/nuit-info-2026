@@ -76,7 +76,7 @@ export function AgentRelay({ steps, intent, request, compact = false, status }:
       })}
       {status && status !== 'processing' && steps.length > 0 && (
         <li className="flex items-center gap-3 pt-1">
-          <span className={cx('flex size-8 items-center justify-center rounded-full text-xs font-bold text-white',
+          <span className={cx('flex size-8 items-center justify-center rounded-full text-xs font-bold text-paper',
             status === 'failed' ? 'bg-conflict' : status === 'needs_review' ? 'bg-pending' : 'bg-verify')}>✓</span>
           <span className="text-xs font-semibold text-ink-2">{lang === 'fr' ? 'Résultat livré' : 'Result delivered'} — <StatusPill status={status} /></span>
         </li>

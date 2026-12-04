@@ -12,7 +12,7 @@ export function Button({ variant = 'outline', size = 'md', className, children, 
     primary: 'bg-ink text-paper hover:bg-ink-2 border border-ink',
     ghost: 'text-ink-2 hover:bg-paper-2 border border-transparent',
     outline: 'bg-card text-ink border border-line hover:border-line-2 hover:bg-paper',
-    accept: 'bg-verify text-white border border-verify hover:brightness-110',
+    accept: 'bg-verify text-paper border border-verify hover:brightness-110',
     reject: 'bg-card text-conflict border border-conflict/40 hover:bg-conflict-soft',
     subtle: 'bg-paper-2 text-ink-2 border border-line hover:bg-line/60',
   }
@@ -61,7 +61,7 @@ export function ModeTag({ mode }: { mode: string | null | undefined }) {
   const llm = mode.startsWith('llm')
   const fallback = mode === 'heuristic_fallback'
   return (
-    <Chip className={cx('font-mono !text-[10px]', llm ? 'border-ag-writing/40 text-ag-writing bg-[#f1eafb]' :
+    <Chip className={cx('font-mono !text-[10px]', llm ? 'border-ag-writing/40 text-ag-writing bg-ai-soft' :
       fallback ? 'border-pending/40 text-pending bg-pending-soft' : 'border-line text-ink-3 bg-paper')}
       title={llm ? 'Produced with the configured LLM' : 'Produced without an LLM (rules / heuristics)'}>
       {t(`mode.${mode}` as Key)}
@@ -74,7 +74,7 @@ export function ProvenanceTag({ provenance }: { provenance: string }) {
   const styles: Record<string, string> = {
     document: 'border-ag-analysis/35 text-ag-analysis bg-info-soft',
     knowledge_base: 'border-ag-knowledge/35 text-ag-knowledge bg-verify-soft',
-    ai_generated: 'border-ag-writing/35 text-ag-writing bg-[#f1eafb]',
+    ai_generated: 'border-ag-writing/35 text-ag-writing bg-ai-soft',
     template: 'border-line text-ink-3 bg-paper',
     verification: 'border-ag-consistency/35 text-ag-consistency bg-conflict-soft',
     user: 'border-line text-ink-2 bg-paper',
@@ -116,8 +116,8 @@ export function Empty({ icon, title, children }: { icon?: ReactNode; title: stri
 }
 
 export function Alert({ tone = 'warn', children }: { tone?: 'warn' | 'error' | 'info'; children: ReactNode }) {
-  const cls = tone === 'error' ? 'border-conflict/40 bg-conflict-soft text-[#7a2a22]'
-    : tone === 'info' ? 'border-info/30 bg-info-soft text-info' : 'border-pending/40 bg-pending-soft text-[#6e4a10]'
+  const cls = tone === 'error' ? 'border-conflict/40 bg-conflict-soft text-conflict-ink'
+    : tone === 'info' ? 'border-info/30 bg-info-soft text-info' : 'border-pending/40 bg-pending-soft text-pending-ink'
   return <div className={cx('flex items-start gap-2 rounded-lg border px-3 py-2 text-sm', cls)}><TriangleAlert className="mt-0.5 size-4 shrink-0" />{children}</div>
 }
 

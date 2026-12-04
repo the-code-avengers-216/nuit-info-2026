@@ -282,7 +282,7 @@ function ReportBlock({ block }: { block: Extract<Block, { type: 'report' }> }) {
   return (
     <Card className="overflow-hidden">
       <div className="flex items-start gap-4 bg-ink p-5 text-paper">
-        <ScrollText className="mt-1 size-7 shrink-0 text-[#f3c77b]" />
+        <ScrollText className="mt-1 size-7 shrink-0 text-accent-soft" />
         <div className="min-w-0 flex-1">
           <p className="text-[11px] uppercase tracking-[0.14em] text-paper/60">{t('blk.report')}</p>
           <p className="font-display text-xl font-semibold">{block.title}</p>
@@ -306,7 +306,7 @@ function ReportBlock({ block }: { block: Extract<Block, { type: 'report' }> }) {
 function WarningsBlock({ items }: { items: string[] }) {
   const { t } = useI18n()
   return (
-    <details className="rounded-xl border border-pending/30 bg-pending-soft/50 px-4 py-2 text-xs text-[#6e4a10]">
+    <details className="rounded-xl border border-pending/30 bg-pending-soft/50 px-4 py-2 text-xs text-pending-ink">
       <summary className="cursor-pointer font-semibold">{t('blk.warnings')} ({items.length})</summary>
       <ul className="mt-1.5 list-disc space-y-1 pl-4">{items.map((w, i) => <li key={i}>{w}</li>)}</ul>
     </details>

@@ -118,7 +118,7 @@ export default function Knowledge() {
             {byYear.map(([year, events]) => (
               <section key={year} className="relative mb-6">
                 {year > CUTOFF_YEAR && byYear.find(([y]) => y > CUTOFF_YEAR)?.[0] === year && (
-                  <div className="mb-4 ml-[70px] rounded-lg border border-dashed border-pending/60 bg-pending-soft px-3 py-2 text-xs text-[#6e4a10]">
+                  <div className="mb-4 ml-[70px] rounded-lg border border-dashed border-pending/60 bg-pending-soft px-3 py-2 text-xs text-pending-ink">
                     {lang === 'fr' ? 'Au-delà de cette ligne : aucun fait établi. Programmations, annonces, prévisions, scénarios et hypothèses uniquement.'
                       : 'Beyond this line: no established facts. Scheduled events, announcements, forecasts, scenarios and hypotheses only.'}
                   </div>

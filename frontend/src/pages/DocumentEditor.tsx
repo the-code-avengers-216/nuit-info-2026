@@ -8,11 +8,11 @@ import { useApp } from '../lib/app-context'
 import { useI18n } from '../lib/i18n'
 import { Markdown } from '../components/Markdown'
 import { Alert, Button, Card, Chip, DiffText, Empty, Eyebrow, ModeTag, Spinner, VerificationTag, cx, formatDate } from '../components/ui'
-import type { WorkspaceNavState } from './Workspace'
+import type { WorkspaceNavState } from './Chat'
 
 const KIND_STYLE: Record<string, string> = {
-  grammar: 'border-ag-writing/40 text-ag-writing bg-[#f1eafb]',
-  style: 'border-ag-writing/40 text-ag-writing bg-[#f1eafb]',
+  grammar: 'border-ag-writing/40 text-ag-writing bg-ai-soft',
+  style: 'border-ag-writing/40 text-ag-writing bg-ai-soft',
   factual: 'border-conflict/40 text-conflict bg-conflict-soft',
   structure: 'border-info/40 text-info bg-info-soft',
   generated: 'border-ag-report/40 text-ag-report bg-paper-2',
@@ -77,7 +77,7 @@ export default function DocumentEditor() {
 
   const askAgents = (prompt: string) => {
     const state: WorkspaceNavState = { prefill: prompt, documentIds: [doc!.id], autoSend: true }
-    navigate('/workspace', { state })
+    navigate('/', { state })
   }
 
   if (!doc) return <div className="flex h-full items-center justify-center">{error ? <Alert tone="error">{error}</Alert> : <Spinner className="size-6" />}</div>
@@ -112,7 +112,7 @@ export default function DocumentEditor() {
           <ExportMenu docId={doc.id} versionId={viewVersion?.id} />
           <Button size="sm" variant="ghost" title={t('common.delete')} onClick={() => run(async () => {
             if (!confirm(lang === 'fr' ? 'Supprimer ce document et toutes ses versions ?' : 'Delete this document and all its versions?')) return
-            await api.deleteDocument(doc.id); refreshDocuments(); navigate('/workspace')
+            await api.deleteDocument(doc.id); refreshDocuments(); navigate('/')
           })}><Trash2 className="size-4" /></Button>
         </div>
       </header>
