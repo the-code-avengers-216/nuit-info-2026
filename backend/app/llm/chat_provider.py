@@ -102,7 +102,9 @@ class ChatCompletionsProvider(LLMProvider):
         temperature: float,
         max_tokens: int,
         reasoning_effort: str | None = None,
+        max_retry_wait_s: float = 10.0,
     ) -> None:
+        self._max_retry_wait_s = max_retry_wait_s
         self._client = client
         self._model = model
         self._base_url = base_url
@@ -141,6 +143,13 @@ class ChatCompletionsProvider(LLMProvider):
                 delay = _retry_after_seconds(exc)
                 if delay is None:
                     delay = min(20.0, (2**attempt) + random.random())
+                if delay > self._max_retry_wait_s:
+                    # e.g. a 429 asking to wait minutes: fail now so the agents fall back instead of hanging the chat
+                    log.warning("LLM %s: provider asks to wait %.0fs, not waiting (limit %.0fs)",
+                                error.code, delay, self._max_retry_wait_s)
+                    error.user_message = (f"{error.user_message} The provider asks to wait about {delay:.0f}s; "
+                                          "this answer uses the demo fallback.")
+                    raise error from exc
                 attempt += 1
                 log.info("LLM %s, retrying in %.1fs (attempt %d/%d)", error.code, delay, attempt, self._max_retries)
                 await asyncio.sleep(delay)

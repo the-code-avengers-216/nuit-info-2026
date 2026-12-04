@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     llm_structured_output: Literal["json_object", "json_schema"] = "json_object"
     llm_timeout_s: float = 45.0
     llm_max_retries: int = 3
+    llm_max_retry_wait_s: float = 10.0  # longer waits asked by the provider (429) -> fall back at once
     llm_temperature: float = 0.2
     # Minimum output budget per call (agents may ask for more). Reasoning models (gpt-oss, qwen3) spend part of it
     # on hidden reasoning: raise it if answers come back cut off.
