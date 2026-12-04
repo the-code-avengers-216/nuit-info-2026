@@ -1,0 +1,13 @@
+{
+  "name": "docagent",
+  "private": true,
+  "description": "DocAgent – intelligent multi-agent document assistant (Nuit de l'Info 2026)",
+  "workspaces": [
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "preview": "npm run preview -w frontend"
+  }
+}

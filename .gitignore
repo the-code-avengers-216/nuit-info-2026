@@ -14,3 +14,13 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Python backend
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/.venv/
+.venv/
+backend/data/
+backend/static/
+*.tsbuildinfo

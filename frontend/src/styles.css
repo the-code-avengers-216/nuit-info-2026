@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens follow the Open Space / "Musée de l'Humanité" visual charter:
+ * clear stone background, ink text, white panels, crisp lines, Inter, no violet, no glow.
+ * DocAgent is challenge ch2, so its accent is the shared challenge amber / copper.
+ * Dark mode follows the system, or is forced with <html data-theme="dark|light"> (?theme= in the URL).
+ */
+@theme {
+  --font-display: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+
+  --color-paper: #f7f6f2;     /* fond / scène */
+  --color-paper-2: #efeee8;
+  --color-card: #ffffff;      /* panneau */
+  --color-ink: #1b1b1a;       /* encre */
+  --color-ink-2: #2e2e2b;
+  --color-ink-3: #44443f;
+  --color-muted: #55554f;     /* atténué */
+  --color-line: #d9d8d2;      /* ligne */
+  --color-line-2: #c6c5bd;
+
+  /* challenge amber (ch2 · Doc Agent) */
+  --color-accent: #b45309;
+  --color-accent-soft: #fff3e0;
+  --color-accent-ink: #7a3a05;
+
+  --color-verify: #2f7d55;
+  --color-verify-soft: #e4f3eb;
+  --color-conflict: #b42318;
+  --color-conflict-soft: #fbe7e4;
+  --color-conflict-ink: #7a1e16;
+  --color-pending: #a15c07;
+  --color-pending-soft: #fff3e0;
+  --color-pending-ink: #6b3d06;
+  --color-info: #2f5d8c;
+  --color-info-soft: #e8f0f7;
+  --color-ai-soft: #f8eed9;
+
+  /* one hue per agent, taken from the charter's domain accents */
+  --color-ag-orchestrator: #1b1b1a;
+  --color-ag-analysis: #2f5d8c;   /* Technologies */
+  --color-ag-writing: #c47a12;    /* Énergie */
+  --color-ag-consistency: #b84a5e;/* Santé */
+  --color-ag-knowledge: #1f7a6b;  /* Transport */
+  --color-ag-report: #6b5a3e;     /* Société */
+  --color-ag-final_review: #44443f;
+
+  --animate-fade-up: fade-up 0.3s ease-out both;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+}
+
+:root { --hatch: rgba(0, 0, 0, 0.06); --shadow-pop: 0 4px 18px rgba(0, 0, 0, 0.12); color-scheme: light; }
+
+/* dark values (charter §2) — shared by the media query and the explicit attribute */
+:root[data-theme="dark"] {
+  --color-paper: #141413; --color-paper-2: #1a1a18; --color-card: #1e1e1c;
+  --color-ink: #f1f0ea; --color-ink-2: #e2e1da; --color-ink-3: #cac9c0; --color-muted: #b5b4ac;
+  --color-line: #3a3a37; --color-line-2: #4a4a46;
+  --color-accent: #f0a04b; --color-accent-soft: #3a2a14; --color-accent-ink: #ffd7a6;
+  --color-verify: #6fc59a; --color-verify-soft: #14301f;
+  --color-conflict: #f26b6b; --color-conflict-soft: #3a1715; --color-conflict-ink: #ffb4b4;
+  --color-pending: #f0a04b; --color-pending-soft: #3a2a14; --color-pending-ink: #ffd7a6;
+  --color-info: #8db4dc; --color-info-soft: #152432; --color-ai-soft: #2a2110;
+  --color-ag-orchestrator: #f1f0ea; --color-ag-analysis: #8db4dc; --color-ag-writing: #e9ae55;
+  --color-ag-consistency: #e58a9b; --color-ag-knowledge: #6fd3c0; --color-ag-report: #c9b48e; --color-ag-final_review: #cac9c0;
+  --hatch: rgba(255, 255, 255, 0.07); --shadow-pop: 0 4px 18px rgba(0, 0, 0, 0.5); color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-paper: #141413; --color-paper-2: #1a1a18; --color-card: #1e1e1c;
+    --color-ink: #f1f0ea; --color-ink-2: #e2e1da; --color-ink-3: #cac9c0; --color-muted: #b5b4ac;
+    --color-line: #3a3a37; --color-line-2: #4a4a46;
+    --color-accent: #f0a04b; --color-accent-soft: #3a2a14; --color-accent-ink: #ffd7a6;
+    --color-verify: #6fc59a; --color-verify-soft: #14301f;
+    --color-conflict: #f26b6b; --color-conflict-soft: #3a1715; --color-conflict-ink: #ffb4b4;
+    --color-pending: #f0a04b; --color-pending-soft: #3a2a14; --color-pending-ink: #ffd7a6;
+    --color-info: #8db4dc; --color-info-soft: #152432; --color-ai-soft: #2a2110;
+    --color-ag-orchestrator: #f1f0ea; --color-ag-analysis: #8db4dc; --color-ag-writing: #e9ae55;
+    --color-ag-consistency: #e58a9b; --color-ag-knowledge: #6fd3c0; --color-ag-report: #c9b48e; --color-ag-final_review: #cac9c0;
+    --hatch: rgba(255, 255, 255, 0.07); --shadow-pop: 0 4px 18px rgba(0, 0, 0, 0.5); color-scheme: dark;
+  }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+
+html, body, #root { height: 100%; overflow: clip; }
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--color-accent-soft); color: var(--color-ink); }
+
+/* kept as a no-op hook: the charter asks for no decorative textures */
+.grain { background-image: none; }
+.shadow-pop { box-shadow: var(--shadow-pop); }
+
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-line-2) transparent; }
+
+/* tracked changes */
+ins.tc { text-decoration: none; background: var(--color-verify-soft); color: var(--color-ink); border-bottom: 2px solid var(--color-verify); padding: 0 1px; border-radius: 2px; }
+del.tc { text-decoration: line-through; text-decoration-color: var(--color-conflict); background: var(--color-conflict-soft); color: var(--color-conflict-ink); padding: 0 1px; border-radius: 2px; }
+
+/* future / imagined = hatched, as on the Open Space timelines */
+.hatched { background-image: repeating-linear-gradient(135deg, var(--hatch) 0 8px, transparent 8px 16px); }
+
+.focus-ring:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--color-accent); outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

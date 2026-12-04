@@ -1,0 +1,26 @@
+# Render Blueprint — DocAgent as one Docker web service (API + interface).
+# Render dashboard → New → Blueprint → pick this repository. Secrets (sync: false) are asked for at creation;
+# they are stored by Render, never in this repository.
+services:
+  - type: web
+    name: docagent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: frankfurt
+    branch: dev            # switch to main once DocAgent is promoted to production
+    autoDeploy: true       # redeploys on every merge into that branch
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false        # paste the key in the dashboard
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_PROVIDER
+        value: auto
+      - key: RAG_EMBEDDINGS
+        value: "off"       # BM25 retrieval: fits the free instance memory
+      - key: CORS_ORIGINS
+        value: https://the-code-avengers-216.github.io
+      - key: FRAME_ANCESTORS
+        sync: false        # origin of the main Open Space site, e.g. https://<org>.github.io
