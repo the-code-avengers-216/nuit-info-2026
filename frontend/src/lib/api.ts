@@ -109,6 +109,14 @@ export interface ImportResult {
   document: string; language: string; proposals: ImportProposal[]; skipped_out_of_range: number; mode: Mode; warnings: string[]
 }
 export type AcceptItem = Pick<ImportProposal, 'title' | 'description' | 'date' | 'date_precision' | 'category' | 'scope' | 'status'>
+export interface ResumeResult {
+  document: string; year: number; era: 'past' | 'present' | 'imagined'; language: string
+  format: { name: string; conventions: string[]; sections: string[]; advice: string[] }
+  style: WritingStyle | null; original: string; resume: string
+  anachronisms: { original: string; period: string; why?: string }[]
+  recommendations: { title: string; detail: string; priority: string }[]
+  records: (Source & { title_fr?: string | null; category: string })[]; note: string; mode: Mode; warnings: string[]
+}
 export interface KBEvent {
   id: string; title: string; title_fr?: string | null; description: string; category: string; scope: string
   start_date: string; end_date: string | null; date_precision: string; source_name: string | null
@@ -217,6 +225,11 @@ export const api = {
   documents: () => request<DocSummary[]>('/api/documents'),
   document: (id: string) => request<DocDetail>(`/api/documents/${id}`),
   deleteDocument: (id: string) => request<unknown>(`/api/documents/${id}`, json('DELETE')),
+  adaptResume: (file: File, year: number, language: string) => {
+    const form = new FormData()
+    form.append('file', file); form.append('year', String(year)); form.append('language', language)
+    return request<ResumeResult>('/api/resume/adapt', { method: 'POST', body: form })
+  },
   kbImport: (file: File) => {
     const form = new FormData()
     form.append('file', file)

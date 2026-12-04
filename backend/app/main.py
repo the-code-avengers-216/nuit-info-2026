@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import conversations, demo, documents, knowledge, reports, system
+from app.api import conversations, demo, documents, knowledge, reports, resume, system
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.database.db import init_engine
@@ -73,7 +73,7 @@ def create_app() -> FastAPI:
         log.exception("Unhandled error on %s", request.url.path)
         return JSONResponse(status_code=500, content={"detail": "Internal error. Details are in the server logs."})
 
-    for module in (system, conversations, documents, knowledge, reports, demo):
+    for module in (system, conversations, documents, knowledge, reports, demo, resume):
         app.include_router(module.router)
 
     static = settings.static_dir

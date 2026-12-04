@@ -13,6 +13,7 @@ import Chat from './pages/Chat'
 import Dashboard from './pages/Dashboard'
 import DocumentEditor from './pages/DocumentEditor'
 import Knowledge from './pages/Knowledge'
+import Resume from './pages/Resume'
 import Reports from './pages/Reports'
 import Agents from './pages/Agents'
 import SettingsPage from './pages/Settings'
@@ -34,6 +35,7 @@ function Routed() {
         <Route path="/scenarios" element={<Dashboard />} />
         <Route path="/documents/:docId" element={<DocumentEditor />} />
         <Route path="/knowledge" element={<Knowledge />} />
+        <Route path="/resume" element={<Resume />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/agents" element={<Agents />} />
         <Route path="/settings" element={<SettingsPage />} />
