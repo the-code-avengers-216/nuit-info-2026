@@ -1,0 +1,99 @@
+"""Concrete providers: Groq (official `groq` SDK), any OpenAI-compatible API (official `openai` SDK), and mock."""
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel
+
+from .base import LLMError, LLMProvider, LLMResult, Message, ModelInfo, ProviderStatus
+from .chat_provider import ChatCompletionsProvider
+
+
+class GroqProvider(ChatCompletionsProvider):
+    """Groq via its official Python SDK. Endpoint: https://api.groq.com/openai/v1 (SDK default)."""
+
+    name = "groq"
+    max_tokens_param = "max_completion_tokens"  # max_tokens is deprecated on Groq
+
+    @classmethod
+    def from_settings(cls, settings: Any, client: Any | None = None) -> "GroqProvider":
+        if client is None:
+            from groq import AsyncGroq
+
+            client = AsyncGroq(
+                api_key=settings.groq_api_key.get_secret_value(),
+                base_url=settings.groq_base_url or None,
+                timeout=settings.llm_timeout_s,
+                max_retries=0,  # retries are handled (and logged) by ChatCompletionsProvider
+            )
+        return cls(
+            client=client,
+            model=settings.groq_model,
+            base_url=settings.groq_base_url or "https://api.groq.com (SDK default)",
+            structured_output=settings.llm_structured_output,
+            timeout_s=settings.llm_timeout_s,
+            max_retries=settings.llm_max_retries,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_completion_tokens,
+        )
+
+
+class OpenAICompatibleProvider(ChatCompletionsProvider):
+    """Any server implementing the OpenAI Chat Completions API (OpenAI, Ollama, LM Studio, vLLM...)."""
+
+    name = "openai_compatible"
+    max_tokens_param = "max_tokens"  # the most widely supported name across compatible servers
+
+    @classmethod
+    def from_settings(cls, settings: Any, client: Any | None = None) -> "OpenAICompatibleProvider":
+        if client is None:
+            from openai import AsyncOpenAI
+
+            key = settings.openai_compat_api_key.get_secret_value() if settings.openai_compat_api_key else "not-needed"
+            client = AsyncOpenAI(
+                api_key=key,
+                base_url=settings.openai_compat_base_url or None,
+                timeout=settings.llm_timeout_s,
+                max_retries=0,
+            )
+        return cls(
+            client=client,
+            model=settings.openai_compat_model,
+            base_url=settings.openai_compat_base_url,
+            structured_output=settings.llm_structured_output,
+            timeout_s=settings.llm_timeout_s,
+            max_retries=settings.llm_max_retries,
+            temperature=settings.llm_temperature,
+            max_tokens=settings.llm_max_completion_tokens,
+        )
+
+
+class MockProvider(LLMProvider):
+    """Demo mode. It never pretends to be a model: agents check `is_mock` and use their deterministic or
+    heuristic implementations, and every result produced this way is labelled in the UI."""
+
+    name = "mock"
+    is_mock = True
+
+    @property
+    def model(self) -> str | None:
+        return None
+
+    async def complete(
+        self,
+        messages: list[Message],
+        *,
+        schema: type[BaseModel] | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> LLMResult:
+        raise LLMError("not_configured", "Demo mode: no LLM provider is configured, so no model was contacted.")
+
+    async def list_models(self) -> list[ModelInfo]:
+        return []
+
+    def status(self) -> ProviderStatus:
+        return ProviderStatus(
+            provider="mock", model=None, is_mock=True, configured=False,
+            notes=["Demo mode: set GROQ_API_KEY and GROQ_MODEL (or an OpenAI-compatible provider) to use a real LLM."],
+        )
