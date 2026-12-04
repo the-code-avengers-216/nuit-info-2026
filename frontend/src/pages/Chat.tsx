@@ -462,12 +462,12 @@ function PlusMenu({ onUpload, onPaste, docs, selected, toggleDoc, check, setChec
           <div className="my-1 border-t border-line" />
           <MenuItem icon={SpellCheck} checked={check} onClick={() => setCheck(!check)}>
             <span className="flex items-center justify-between gap-2">
-              {fr ? 'Vérifier ma demande' : 'Check my request'}
+              {fr ? 'Lexique de l’année' : 'Words of the year'}
               <span className={cx('relative h-5 w-9 shrink-0 rounded-full border-2 transition-colors', check ? 'border-ink bg-ink' : 'border-line-2 bg-paper')} aria-hidden>
                 <span className={cx('absolute top-0.5 size-3 rounded-full transition-all', check ? 'left-[18px] bg-paper' : 'left-0.5 bg-line-2')} />
               </span>
             </span>
-            <span className="block text-[11px] text-muted">{fr ? 'Propose une correction avant l’envoi' : 'Suggests a correction before sending'}</span>
+            <span className="block text-[11px] text-muted">{fr ? 'Propose le vocabulaire de l’année citée avant l’envoi' : 'Suggests the wording of the year you mention'}</span>
           </MenuItem>
         </div>
       )}

@@ -32,17 +32,16 @@ def test_health_reports_mock_mode(client):
     assert health["retrieval"]["mode"] == "bm25"
 
 
-def test_scenario1_prompt_correction(client):
+def test_scenario1_prompt_proposes_the_lexicon_of_the_year(client):
     original = "I need a report about the economic events in tunisia between 2010 and 2020 with some important informations."
     res = client.post("/api/prompt/check", json={"text": original}).json()
     assert res["needs_correction"] is True
     assert res["original"] == original  # never replaced
-    assert "Tunisia" in res["suggestion"] and "informations" not in res["suggestion"]
-    assert res["mode"] == "heuristic"
-    assert any(op["op"] == "insert" for op in res["diff"])
-    # A correct prompt is left untouched.
-    ok = client.post("/api/prompt/check", json={"text": "Summarize this document."}).json()
-    assert ok["needs_correction"] is False
+    assert res["year"] == 2010 and res["style"]["key"] == "formal" and "Dear Sir or Madam" in res["suggestion"]
+    assert res["mode"] == "heuristic" and any(op["op"] == "insert" for op in res["diff"])
+    # A message without a year (or about today) is left untouched.
+    assert client.post("/api/prompt/check", json={"text": "Summarize this document."}).json()["needs_correction"] is False
+    assert client.post("/api/prompt/check", json={"text": "Que se passe-t-il en 2026 ?"}).json()["needs_correction"] is False
 
 
 def test_prompt_decision_is_recorded(client):
@@ -222,9 +221,10 @@ def test_period_rewrite_without_text_asks_for_it(client):
 
 
 def test_question_is_reformulated_in_the_style_of_its_year(client):
-    _, past = _ask(client, "Qui a gagné la Coupe du monde 2018 ?", [])
-    style = _block(past, "year_style")
-    assert style["year"] == 2018 and style["style"]["key"] == "formal" and "je vous prie" in style["reformulated"]
-    _, future = _ask(client, "Est-ce que la mission Artemis III aura lieu en 2028 ?", [])
-    style = _block(future, "year_style")
-    assert style["era"] == "imagined" and style["style"]["key"] == "light" and "🚀" in style["reformulated"]
+    past = client.post("/api/prompt/check", json={"text": "Qui a gagné la Coupe du monde 2018 ?"}).json()
+    assert past["year"] == 2018 and past["style"]["key"] == "formal" and "je vous prie" in past["suggestion"]
+    future = client.post("/api/prompt/check", json={"text": "Est-ce que la mission Artemis III aura lieu en 2028 ?"}).json()
+    assert future["era"] == "imagined" and future["style"]["key"] == "light" and "🚀" in future["suggestion"]
+    # A "rewrite as in YEAR" command is not restyled itself.
+    cmd = client.post("/api/prompt/check", json={"text": "Réécris comme en 2008 : je poste un selfie."}).json()
+    assert cmd["needs_correction"] is False

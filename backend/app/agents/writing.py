@@ -20,7 +20,8 @@ from app.llm.prompts import system_prompt
 from app.services.changes import ProposedChange, create_changeset, current_version, serialize_changeset, word_diff
 
 from .base import Agent, AgentOutput, RunContext
-from .period_style import era, parse_period_request, rule_rewrite, rule_style_text, style_for, year_context
+from .period_style import (era, is_period_request, parse_period_request, question_year, rule_rewrite,
+                           rule_style_question, rule_style_text, style_for, year_context)
 
 # --------------------------------------------------------------------------- shared lexical resources
 PROPER_NOUNS = {
@@ -260,8 +261,63 @@ class RewriteLLM(BaseModel):
     explanation: str
 
 
+class YearLexiconLLM(BaseModel):
+    suggestion: str = Field(description="the user's message rewritten with the lexicon and register of the year")
+    vocabulary: list[PeriodWord] = Field(default_factory=list)
+    explanation: str = Field(description="one sentence on how people wrote in that year")
+
+
 async def check_prompt(text: str, llm, language: str | None = None) -> dict[str, Any]:
-    """Writing agent, prompt mode. Returns original + suggestion + explanation (+ diff) — never replaces."""
+    """Writing agent, prompt mode: proposes the message in the lexicon and register of the year it is about
+    (formal for the past, light with emoji for the imagined future). Never replaces: the user decides."""
+    lang = language or detect_language(text)
+    usage = TokenUsage()
+    original = text.strip()
+    warnings: list[str] = []
+    year = question_year(original)
+    style = style_for(year, lang) if year and not is_period_request(original) else None
+    if not style:  # no year (or today's): nothing to propose
+        return _prompt_payload(original, original, "", [], "deterministic", lang, usage, warnings)
+    fr = lang == "fr"
+    _, vocabulary = rule_rewrite(original, year, lang)
+    suggestion = rule_style_question(original, year, lang)
+    explanation = (f"{style['label']} — en {year} : {style['description'][0].lower() + style['description'][1:]}" if fr
+                   else f"{style['label']} — in {year}: {style['description'][0].lower() + style['description'][1:]}")
+    mode = "heuristic"
+    if not llm.is_mock:
+        horizon = (f"Use only words, products and expressions that existed in {year}; replace newer terms with what "
+                   "people said then." if style["key"] == "formal" else
+                   f"{year} is in the future: imagine a plausible way of talking then, without inventing facts.")
+        try:
+            result = await llm.complete(
+                [
+                    {"role": "system", "content": system_prompt(
+                        f"Rewrite the user's message as it would be written in {year}, in {style['guide']}. {horizon} "
+                        "Keep exactly the same meaning, question, entities, dates and language, so that it can still "
+                        "be answered. Do not answer it. vocabulary: the main wording changes (original, period wording, "
+                        f"short why). explanation: one sentence on how people wrote in {year}.", lang)},
+                    {"role": "user", "content": f"Message:\n<<<\n{original}\n>>>"},
+                ],
+                schema=YearLexiconLLM, temperature=0.5, max_tokens=900,
+            )
+            usage.add(result.usage)
+            data = result.data or {}
+            suggestion = (data.get("suggestion") or suggestion).strip()
+            vocabulary = [v for v in data.get("vocabulary", []) if v.get("original") and v.get("period")][:8]
+            explanation = data.get("explanation") or explanation
+            mode = "llm"
+        except LLMError as exc:
+            warnings.append(Agent.fallback_warning(exc))
+            mode = "heuristic_fallback"
+    payload = _prompt_payload(original, suggestion, explanation, [f"{v['original']} → {v['period']}" for v in vocabulary],
+                              mode, lang, usage, warnings)
+    payload.update({"year": year, "era": era(year), "vocabulary": vocabulary,
+                    "style": {k: v for k, v in style.items() if k != "guide"}})
+    return payload
+
+
+async def check_prompt_grammar(text: str, llm, language: str | None = None) -> dict[str, Any]:
+    """Previous prompt mode (spelling, grammar, clarity). Kept for reference; the chat now uses `check_prompt`."""
     lang = language or detect_language(text)
     usage = TokenUsage()
     original = text.strip()

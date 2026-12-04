@@ -179,6 +179,8 @@ export interface RunInfo {
 export interface PromptCheck {
   original: string; suggestion: string; needs_correction: boolean; explanation: string; issues: string[]
   diff: DiffOp[]; mode: Mode; language: string; warnings: string[]
+  year?: number; era?: 'past' | 'present' | 'imagined'; style?: WritingStyle
+  vocabulary?: { original: string; period: string; why?: string }[]
 }
 export interface ReportSpec {
   title: string; subject: string; audience: string; language: 'fr' | 'en'; length: 'short' | 'medium' | 'long'

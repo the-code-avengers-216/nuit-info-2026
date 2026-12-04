@@ -259,6 +259,12 @@ def _lower_first(s: str) -> str:
     return s[:1].lower() + s[1:] if s[:2] != s[:2].upper() else s
 
 
+_REQUEST = re.compile(
+    r"^(i need|i want|i'd like|i would like|please|give|make|write|generate|create|list|summari|draft|prepare|show|"
+    r"explain|compare|can you|could you|j'ai besoin|je veux|je voudrais|j'aimerais|donne|fais|genere|ecris|redige|"
+    r"cree|liste|resume|prepare|montre|explique|compare|peux-tu|pourrais-tu|merci de)\b")
+
+
 def rule_style_question(question: str, year: int, lang: str) -> str:
     """Demo-mode reformulation of the user's question in the style of `year` (period words + register)."""
     text, _ = rule_rewrite(question.strip(), year, lang)
@@ -266,6 +272,12 @@ def rule_style_question(question: str, year: int, lang: str) -> str:
     core = core.rstrip(" ?!.")
     asks = text.rstrip().endswith("?") and core == text.rstrip().rstrip(" ?!.")  # "…, non ?" checks a statement
     fr = lang == "fr"
+    if _REQUEST.match(strip_accents(core.lower())):  # "I need a report…", "Résume…": a request, not a question
+        if era(year) == "past":
+            return (f"Madame, Monsieur, {_lower_first(core)}. Je vous remercie par avance de votre diligence." if fr else
+                    f"Dear Sir or Madam, {_lower_first(core)}. Thank you in advance for your kind assistance.")
+        emoji = topic_emoji(text)
+        return (f"Hey 👋 {_lower_first(core)} {emoji} Merci !" if fr else f"Hey 👋 {_lower_first(core)} {emoji} Thanks!")
     if era(year) == "past":
         if not asks:
             return (f"Je souhaiterais vérifier l'exactitude de l'affirmation suivante : « {core} ». Pourriez-vous me "
