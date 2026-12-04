@@ -50,6 +50,7 @@ class GroqProvider(ChatCompletionsProvider):
             max_retries=settings.llm_max_retries,
             temperature=settings.llm_temperature,
             max_tokens=settings.llm_max_completion_tokens,
+            reasoning_effort=settings.llm_reasoning_effort,
         )
 
 
@@ -80,6 +81,7 @@ class OpenAICompatibleProvider(ChatCompletionsProvider):
             max_retries=settings.llm_max_retries,
             temperature=settings.llm_temperature,
             max_tokens=settings.llm_max_completion_tokens,
+            reasoning_effort=settings.llm_reasoning_effort,
         )
 
 

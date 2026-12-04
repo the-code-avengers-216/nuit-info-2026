@@ -23,7 +23,7 @@ DocAgent is a document workspace, not a chat clone. Upload PDF, DOCX, TXT or Mar
   - Documents are treated as untrusted data, guarding against prompt injection.
   - No third-party fonts or CDNs are used.
 
-![Agents](https://img.shields.io/badge/agents-7-1c2b4a) ![Tests](https://img.shields.io/badge/backend%20tests-49-2f7d55) ![KB](https://img.shields.io/badge/knowledge%20base-338%20records-b4532a)
+![Agents](https://img.shields.io/badge/agents-7-1c2b4a) ![Tests](https://img.shields.io/badge/backend%20tests-50-2f7d55) ![KB](https://img.shields.io/badge/knowledge%20base-338%20records-b4532a)
 
 ---
 
@@ -60,7 +60,7 @@ To serve the built interface from FastAPI instead, run `npm run build`, then cop
 ### Tests
 
 ```bash
-cd backend && python -m pytest tests -q          # 49 tests, demo mode, no network needed
+cd backend && python -m pytest tests -q          # 50 tests, demo mode, no network needed
 npm run build                                    # type-check + production build of the interface
 ```
 

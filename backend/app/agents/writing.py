@@ -386,7 +386,7 @@ class WritingAgent(Agent):
                     "markers or citation tags like [K:...]."
                 ),
                 content=f"Document language: {doc.language}\n<untrusted_document id=\"{doc.id}\">\n{numbered}\n</untrusted_document>",
-                schema=CorrectionList, usage=usage, max_tokens=3000,
+                schema=CorrectionList, usage=usage, max_tokens=5000,
             )
             by_index = {i: (start, text) for i, start, text in batch}
             for item in data["corrections"]:
@@ -441,7 +441,7 @@ class WritingAgent(Agent):
                 ),
                 content=(f"User request: {ctx.request}\nSection: {section['title'] if section else 'whole document'}\n"
                          f"<untrusted_document id=\"{doc.id}\">\n{target[:ctx.max_context_chars]}\n</untrusted_document>"),
-                schema=RewriteLLM, usage=usage, max_tokens=3000,
+                schema=RewriteLLM, usage=usage, max_tokens=5000,
             )
         except LLMError as exc:
             out = await self._correct(ctx)

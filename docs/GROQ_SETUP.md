@@ -46,6 +46,13 @@ What to look for:
 
 At the time of checking, Groq listed production models such as `llama-3.3-70b-versatile`, `llama-3.1-8b-instant`, `openai/gpt-oss-120b` and `openai/gpt-oss-20b`. **Confirm these ids against your own `/models` output** before you use them: a 70B/120B-class model gives better analyses and reports, an 8B/20B-class one is faster and uses less of the rate limit.
 
+**Reasoning models (`openai/gpt-oss-*`).** These spend part of the output budget on hidden reasoning before they answer. Tested on 2026-12-04 with `openai/gpt-oss-120b` at Groq's default reasoning effort (medium), a report was cut off at the token limit and took 84 s. With the settings below it completed in 19 s:
+
+```ini
+LLM_REASONING_EFFORT=low          # low | medium | high (gpt-oss only); leave empty for other models
+LLM_MAX_COMPLETION_TOKENS=4096    # floor for every call; agents ask for more when they need it
+```
+
 Structured output: DocAgent asks for JSON with `response_format: {"type": "json_object"}` (`LLM_STRUCTURED_OUTPUT=json_object`), which works on all chat models, and validates the result with Pydantic. `json_schema` (strict structured outputs) is only supported by some models: set `LLM_STRUCTURED_OUTPUT=json_schema` only if your model is listed as supporting it.
 
 ## 4. Configure the server
@@ -60,6 +67,8 @@ cp backend/.env.example backend/.env
 LLM_PROVIDER=groq            # or "auto": Groq is used whenever GROQ_API_KEY is set
 GROQ_API_KEY=gsk_...         # your key
 GROQ_MODEL=<model id from step 3>
+LLM_REASONING_EFFORT=low         # only for openai/gpt-oss-* models
+LLM_MAX_COMPLETION_TOKENS=4096
 # GROQ_BASE_URL=             # leave empty unless you use a proxy
 LLM_TIMEOUT_S=45
 LLM_MAX_RETRIES=3

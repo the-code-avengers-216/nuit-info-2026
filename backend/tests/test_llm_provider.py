@@ -110,7 +110,16 @@ def test_completion_uses_max_completion_tokens_and_counts_usage():
     assert result.text == "pong" and result.provider == "groq" and result.model == "test-model"
     assert result.usage.prompt_tokens == 7 and result.usage.completion_tokens == 3
     assert result.request_id == "req_123"
-    assert completions.calls[0]["max_completion_tokens"] == 8 and "max_tokens" not in completions.calls[0]
+    # LLM_MAX_COMPLETION_TOKENS (default 2048) is a floor: reasoning models need room beyond the visible answer.
+    assert completions.calls[0]["max_completion_tokens"] == 2048 and "max_tokens" not in completions.calls[0]
+    assert "reasoning_effort" not in completions.calls[0]  # only sent when configured
+
+
+def test_reasoning_effort_and_larger_agent_budget_are_sent():
+    client, completions = fake_client(reply("ok"))
+    run(groq_provider(client, llm_reasoning_effort="low").complete([{"role": "user", "content": "x"}], max_tokens=8000))
+    assert completions.calls[0]["reasoning_effort"] == "low"
+    assert completions.calls[0]["max_completion_tokens"] == 8000
 
 
 def test_rate_limit_is_retried_with_retry_after():

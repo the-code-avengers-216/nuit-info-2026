@@ -396,7 +396,7 @@ class ConsistencyAgent(Agent):
                 "or the reference facts; otherwise leave suggestion null. Do not report style issues."
             ),
             content=f"User request: {ctx.request}\n\nReference facts (knowledge base):\n{kb_lines or '(none)'}\n\n{docs_text}",
-            schema=LLMIssueList, usage=usage, max_tokens=2500,
+            schema=LLMIssueList, usage=usage, max_tokens=4000,
         )
         out, discarded = [], 0
         for item in data["issues"][:20]:

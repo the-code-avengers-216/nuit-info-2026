@@ -101,6 +101,7 @@ class ChatCompletionsProvider(LLMProvider):
         max_retries: int,
         temperature: float,
         max_tokens: int,
+        reasoning_effort: str | None = None,
     ) -> None:
         self._client = client
         self._model = model
@@ -110,6 +111,7 @@ class ChatCompletionsProvider(LLMProvider):
         self._max_retries = max_retries
         self._temperature = temperature
         self._max_tokens = max_tokens
+        self._reasoning_effort = reasoning_effort
 
     @property
     def model(self) -> str | None:
@@ -157,8 +159,11 @@ class ChatCompletionsProvider(LLMProvider):
             "model": self._model,
             "messages": list(messages),
             "temperature": self._temperature if temperature is None else temperature,
-            self.max_tokens_param: max_tokens or self._max_tokens,
+            # The configured value is a floor: agents can ask for more, never for less.
+            self.max_tokens_param: max(max_tokens or 0, self._max_tokens),
         }
+        if self._reasoning_effort:
+            kwargs["reasoning_effort"] = self._reasoning_effort
         if schema is not None:
             kwargs["messages"] = _with_schema_instruction(kwargs["messages"], schema)
             if self._structured_output == "json_schema":
@@ -195,6 +200,9 @@ class ChatCompletionsProvider(LLMProvider):
     def _read(response: Any, usage: TokenUsage) -> tuple[str, str | None]:
         choice = response.choices[0]
         text = choice.message.content or ""
+        if getattr(choice, "finish_reason", None) == "length":
+            log.warning("LLM output hit the completion-token limit and may be cut off: raise LLM_MAX_COMPLETION_TOKENS "
+                        "or lower LLM_REASONING_EFFORT.")
         u = getattr(response, "usage", None)
         if u is not None:
             usage.add(TokenUsage(

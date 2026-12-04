@@ -45,7 +45,11 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 45.0
     llm_max_retries: int = 3
     llm_temperature: float = 0.2
+    # Minimum output budget per call (agents may ask for more). Reasoning models (gpt-oss, qwen3) spend part of it
+    # on hidden reasoning: raise it if answers come back cut off.
     llm_max_completion_tokens: int = 2048
+    # Optional, sent only when set: low | medium | high for openai/gpt-oss-*, none | default for qwen3 on Groq.
+    llm_reasoning_effort: str | None = None
     llm_max_context_chars: int = 24000  # document text sent per call; larger docs go through retrieval
 
     # ----- Storage ----------------------------------------------------------
