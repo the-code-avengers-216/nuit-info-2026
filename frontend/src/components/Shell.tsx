@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, FileUser, Menu, PanelLeftClose, PanelLeftOpen, ServerCrash, SquarePen, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookOpenText, CircleHelp, FileUser, Menu, PanelLeftClose, PanelLeftOpen, ServerCrash, SquarePen, Trash2, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/app-context'
 import { closeEmbed, isEmbedded, isFramed } from '../lib/embed'
 import { useI18n } from '../lib/i18n'
 import { Button, cx } from './ui'
+import { Welcome, openWelcome } from './Welcome'
 
 const TOOLS = [
   { to: '/knowledge', icon: BookOpenText, label: { fr: 'Base de connaissances', en: 'Knowledge base' } },
@@ -59,14 +60,18 @@ export function Shell({ children }: { children: ReactNode }) {
           <span className="md:hidden"><IconButton title="Menu" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></IconButton></span>
           <span className="md:hidden"><Logo /></span>
           <ModeChip />
+          <Button variant="ghost" size="sm" className="ml-auto rounded-full" onClick={openWelcome}>
+            <CircleHelp className="size-3.5" /><span className="hidden sm:inline">{lang === 'fr' ? 'Comment ça marche ?' : 'How it works'}</span>
+          </Button>
           {isFramed && (
-            <Button variant="outline" size="sm" className="ml-auto rounded-full" onClick={closeEmbed}>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={closeEmbed}>
               <ArrowLeft className="size-3.5" />{lang === 'fr' ? 'Retour à l’Open Space' : 'Back to Open Space'}
             </Button>
           )}
         </header>
         <main id="main" className="min-h-0 flex-1 overflow-clip">{children}</main>
       </div>
+      <Welcome />
     </div>
   )
 }
