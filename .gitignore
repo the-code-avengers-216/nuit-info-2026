@@ -23,3 +23,4 @@ backend/.venv/
 .venv/
 backend/data/
 backend/static/
+*.tsbuildinfo

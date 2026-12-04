@@ -1,0 +1,46 @@
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { api, type DocSummary, type Health } from './api'
+
+interface AppState {
+  health: Health | null
+  offline: boolean
+  refreshHealth: () => Promise<void>
+  documents: DocSummary[]
+  refreshDocuments: () => Promise<void>
+}
+
+const Ctx = createContext<AppState | null>(null)
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [health, setHealth] = useState<Health | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [documents, setDocuments] = useState<DocSummary[]>([])
+
+  const refreshHealth = useCallback(async () => {
+    try {
+      setHealth(await api.health())
+      setOffline(false)
+    } catch {
+      setOffline(true)
+    }
+  }, [])
+  const refreshDocuments = useCallback(async () => {
+    try { setDocuments(await api.documents()) } catch { /* offline handled by health */ }
+  }, [])
+
+  useEffect(() => {
+    refreshHealth()
+    refreshDocuments()
+    // Embeddings load in the background on the server: refresh the retrieval status for a while.
+    const id = window.setInterval(refreshHealth, 20000)
+    return () => window.clearInterval(id)
+  }, [refreshHealth, refreshDocuments])
+
+  return <Ctx.Provider value={{ health, offline, refreshHealth, documents, refreshDocuments }}>{children}</Ctx.Provider>
+}
+
+export function useApp(): AppState {
+  const ctx = useContext(Ctx)
+  if (!ctx) throw new Error('AppProvider missing')
+  return ctx
+}

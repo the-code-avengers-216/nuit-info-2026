@@ -73,8 +73,11 @@ def find_incomplete(doc: DocSnapshot, doc_type: str) -> list[dict[str, Any]]:
     for m in PLACEHOLDER_RE.finditer(doc.content):
         items.append({"type": "placeholder", "text": m.group(0), "start": m.start(), "end": m.end(),
                       "detail": "Placeholder or unfinished content"})
-    for s in doc.structure:
-        if s["level"] > 0 and s["word_count"] < 12:
+    sections = doc.structure
+    for i, s in enumerate(sections):
+        # A heading directly followed by deeper sub-sections (e.g. the document title) is not "short".
+        has_children = i + 1 < len(sections) and sections[i + 1]["level"] > s["level"]
+        if s["level"] > 0 and s["word_count"] < 12 and not has_children:
             items.append({"type": "short_section", "section": s["title"], "start": s["start"], "end": s["end"],
                           "detail": f"Section '{s['title']}' has only {s['word_count']} words"})
     if doc_type in DOC_TYPES:
@@ -84,6 +87,9 @@ def find_incomplete(doc: DocSnapshot, doc_type: str) -> list[dict[str, Any]]:
                 items.append({"type": "missing_section", "section": key,
                               "detail": f"No '{key}' section found for a document of type '{doc_type}'"})
     return items
+
+
+LIST_MARKER_RE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 
 
 def extractive_summary(doc: DocSnapshot, n: int = 5) -> list[str]:
@@ -105,7 +111,7 @@ def extractive_summary(doc: DocSnapshot, n: int = 5) -> list[str]:
             score *= 1.2
         scored.append((score, i, s.text))
     top = sorted(scored, reverse=True)[:n]
-    return [t for _, _, t in sorted(top, key=lambda x: x[1])]
+    return [LIST_MARKER_RE.sub("", t).strip() for _, _, t in sorted(top, key=lambda x: x[1])]
 
 
 def entity_overview(doc: DocSnapshot) -> dict[str, Any]:

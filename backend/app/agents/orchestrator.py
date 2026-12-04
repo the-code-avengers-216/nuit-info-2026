@@ -120,9 +120,13 @@ class OrchestratorAgent(Agent):
             changesets += report.get("changesets", [])
         if changesets:
             blocks.append({"type": "changesets", "provenance": "ai_generated", "items": changesets})
-        if knowledge and knowledge.get("events") and ctx.intent in ("kb_research", "generate_report", "contradictions", "qa",
-                                                                     "compare_docs"):
-            blocks.append({"type": "knowledge", "provenance": "knowledge_base", "events": knowledge["events"],
+        events = (knowledge or {}).get("events") or []
+        if ctx.intent in ("contradictions", "compare_docs"):
+            # Verification runs only show the records actually used as evidence, not everything retrieved.
+            cited = {ev.get("id") for issue in (consistency or {}).get("issues", []) for ev in issue.get("evidence") or []}
+            events = [e for e in events if e.get("id") in cited]
+        if events and ctx.intent in ("kb_research", "generate_report", "contradictions", "qa", "compare_docs"):
+            blocks.append({"type": "knowledge", "provenance": "knowledge_base", "events": events,
                            "filters": knowledge.get("filters"), "retrieval_mode": knowledge.get("retrieval_mode")})
         if knowledge and knowledge.get("passages") and ctx.intent == "qa":
             blocks.append({"type": "passages", "provenance": "document", "items": knowledge["passages"][:6]})

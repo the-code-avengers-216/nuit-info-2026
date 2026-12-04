@@ -56,12 +56,12 @@ def _conv_dict(c: Conversation, with_messages: bool = False) -> dict:
 
 
 @router.get("/conversations")
-def list_conversations(db: Session = Depends(get_db)) -> list[dict]:
+def list_conversations(db: Session = Depends(get_db, scope="function")) -> list[dict]:
     return [_conv_dict(c) for c in db.scalars(select(Conversation).order_by(Conversation.updated_at.desc()).limit(100))]
 
 
 @router.post("/conversations")
-def create_conversation(body: ConversationIn, db: Session = Depends(get_db)) -> dict:
+def create_conversation(body: ConversationIn, db: Session = Depends(get_db, scope="function")) -> dict:
     conv = Conversation(title=body.title or "Nouvelle conversation")
     db.add(conv)
     db.flush()
@@ -69,7 +69,7 @@ def create_conversation(body: ConversationIn, db: Session = Depends(get_db)) -> 
 
 
 @router.get("/conversations/{conv_id}")
-def get_conversation(conv_id: str, db: Session = Depends(get_db)) -> dict:
+def get_conversation(conv_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     conv = db.get(Conversation, conv_id)
     if not conv:
         raise HTTPException(404, "Conversation not found")
@@ -77,7 +77,7 @@ def get_conversation(conv_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.patch("/conversations/{conv_id}")
-def rename_conversation(conv_id: str, body: ConversationIn, db: Session = Depends(get_db)) -> dict:
+def rename_conversation(conv_id: str, body: ConversationIn, db: Session = Depends(get_db, scope="function")) -> dict:
     conv = db.get(Conversation, conv_id)
     if not conv:
         raise HTTPException(404, "Conversation not found")
@@ -87,7 +87,7 @@ def rename_conversation(conv_id: str, body: ConversationIn, db: Session = Depend
 
 
 @router.delete("/conversations/{conv_id}")
-def delete_conversation(conv_id: str, db: Session = Depends(get_db)) -> dict:
+def delete_conversation(conv_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     conv = db.get(Conversation, conv_id)
     if not conv:
         raise HTTPException(404, "Conversation not found")
@@ -96,7 +96,7 @@ def delete_conversation(conv_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/conversations/{conv_id}/messages")
-async def post_message(conv_id: str, body: MessageIn, db: Session = Depends(get_db)) -> dict:
+async def post_message(conv_id: str, body: MessageIn, db: Session = Depends(get_db, scope="function")) -> dict:
     conv = db.get(Conversation, conv_id)
     if not conv:
         raise HTTPException(404, "Conversation not found")
@@ -122,13 +122,13 @@ async def prompt_check(body: PromptCheckIn) -> dict:
 
 
 @router.get("/runs")
-def list_runs(limit: int = 30, db: Session = Depends(get_db)) -> list[dict]:
+def list_runs(limit: int = 30, db: Session = Depends(get_db, scope="function")) -> list[dict]:
     runs = db.scalars(select(AgentRun).order_by(AgentRun.started_at.desc()).limit(min(limit, 100))).all()
     return [serialize_run(r) for r in runs]
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
+def get_run(run_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     run = db.get(AgentRun, run_id)
     if not run:
         raise HTTPException(404, "Run not found")
@@ -136,7 +136,7 @@ def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/runs/{run_id}/events")
-async def run_events(run_id: str, db: Session = Depends(get_db)) -> StreamingResponse:
+async def run_events(run_id: str, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
     if not broker.has(run_id):
         run = db.get(AgentRun, run_id)
         if not run:

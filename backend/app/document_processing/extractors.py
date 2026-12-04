@@ -164,9 +164,24 @@ def _txt_to_markdown(text: str) -> str:
     """Promote obvious heading lines in plain text (numbered titles, short ALL-CAPS lines)."""
     lines = text.replace("\r\n", "\n").split("\n")
     out = []
+    skip_next = False
     for i, line in enumerate(lines):
+        if skip_next:
+            skip_next = False
+            continue
         stripped = line.strip()
         prev_blank = i == 0 or not lines[i - 1].strip()
+        nxt = lines[i + 1].strip() if i + 1 < len(lines) else ""
+        # Setext-style underline ("Title" followed by ==== or ----): heading, underline dropped.
+        if stripped and len(stripped) < 120 and len(nxt) >= 3 and set(nxt) <= {"="} | {"-"} and len(set(nxt)) == 1:
+            title = stripped.lstrip("#").strip()
+            letters = [c for c in title if c.isalpha()]
+            if letters and all(c.isupper() for c in letters):
+                title = title.capitalize()
+            first = not any(o.strip() for o in out)
+            out.append(("# " if nxt[0] == "=" and first else "## " if nxt[0] == "=" else "### ") + title)
+            skip_next = True
+            continue
         if stripped and prev_blank and len(stripped) < 90 and not stripped.endswith((".", ",", ";", ":")):
             if _NUMBERED_HEADING.match(stripped):
                 depth = stripped.split()[0].count(".")

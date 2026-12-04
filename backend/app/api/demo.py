@@ -76,7 +76,7 @@ def scenarios() -> list[dict]:
 
 
 @router.post("/scenarios/{scenario_id}/load")
-def load(scenario_id: str, background: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
+def load(scenario_id: str, background: BackgroundTasks, db: Session = Depends(get_db, scope="function")) -> dict:
     scenario = next((s for s in SCENARIOS if s["id"] == scenario_id), None)
     if scenario is None:
         raise HTTPException(404, "Unknown scenario")

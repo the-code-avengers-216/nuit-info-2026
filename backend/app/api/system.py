@@ -96,7 +96,7 @@ def agents() -> list[dict]:
 
 
 @router.get("/dashboard")
-def dashboard(db: Session = Depends(get_db)) -> dict:
+def dashboard(db: Session = Depends(get_db, scope="function")) -> dict:
     runs = db.scalars(select(AgentRun).order_by(AgentRun.started_at.desc()).limit(8)).all()
     docs = db.scalars(select(Document).order_by(Document.updated_at.desc()).limit(6)).all()
     convs = db.scalars(select(Conversation).order_by(Conversation.updated_at.desc()).limit(6)).all()

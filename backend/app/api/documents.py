@@ -62,7 +62,7 @@ async def _read_limited(file: UploadFile, max_bytes: int) -> bytes:
 
 
 @router.post("/documents")
-async def upload_document(background: BackgroundTasks, file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+async def upload_document(background: BackgroundTasks, file: UploadFile = File(...), db: Session = Depends(get_db, scope="function")) -> dict:
     settings = get_settings()
     max_bytes = settings.max_upload_mb * 1024 * 1024
     try:
@@ -80,7 +80,7 @@ async def upload_document(background: BackgroundTasks, file: UploadFile = File(.
 
 
 @router.post("/documents/text")
-def paste_document(body: PasteIn, background: BackgroundTasks, db: Session = Depends(get_db)) -> dict:
+def paste_document(body: PasteIn, background: BackgroundTasks, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = create_document(db, filename=f"{body.title[:100]}.md", kind="md", size=len(body.content.encode()), origin="pasted")
     db.commit()
     background.add_task(finalize_document, doc.id, body.content.replace("\r\n", "\n"), source="original",
@@ -89,12 +89,12 @@ def paste_document(body: PasteIn, background: BackgroundTasks, db: Session = Dep
 
 
 @router.get("/documents")
-def list_documents(db: Session = Depends(get_db)) -> list[dict]:
+def list_documents(db: Session = Depends(get_db, scope="function")) -> list[dict]:
     return [serialize_document(db, d) for d in db.scalars(select(Document).order_by(Document.updated_at.desc()).limit(200))]
 
 
 @router.get("/documents/{doc_id}")
-def get_document(doc_id: str, db: Session = Depends(get_db)) -> dict:
+def get_document(doc_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = _get_doc(db, doc_id)
     data = serialize_document(db, doc, with_content=True)
     data["changesets"] = [
@@ -105,7 +105,7 @@ def get_document(doc_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.delete("/documents/{doc_id}")
-def delete_document(doc_id: str, db: Session = Depends(get_db)) -> dict:
+def delete_document(doc_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = _get_doc(db, doc_id)
     get_index().remove_where("docs", "document_id", doc_id)
     db.delete(doc)
@@ -113,7 +113,7 @@ def delete_document(doc_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("/documents/{doc_id}/versions/{version_id}")
-def get_version(doc_id: str, version_id: str, db: Session = Depends(get_db)) -> dict:
+def get_version(doc_id: str, version_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     v = db.get(DocumentVersion, version_id)
     if not v or v.document_id != doc_id:
         raise HTTPException(404, "Version not found")
@@ -121,7 +121,7 @@ def get_version(doc_id: str, version_id: str, db: Session = Depends(get_db)) -> 
 
 
 @router.get("/documents/{doc_id}/versions/{version_id}/diff")
-def diff_version(doc_id: str, version_id: str, db: Session = Depends(get_db)) -> dict:
+def diff_version(doc_id: str, version_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = _get_doc(db, doc_id)
     v = db.get(DocumentVersion, version_id)
     if not v or v.document_id != doc_id:
@@ -131,7 +131,7 @@ def diff_version(doc_id: str, version_id: str, db: Session = Depends(get_db)) ->
 
 
 @router.post("/documents/{doc_id}/versions")
-def save_manual_version(doc_id: str, body: VersionIn, db: Session = Depends(get_db)) -> dict:
+def save_manual_version(doc_id: str, body: VersionIn, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = _get_doc(db, doc_id)
     if current_version(db, doc).content == body.content:
         raise HTTPException(409, "No change to save.")
@@ -141,7 +141,7 @@ def save_manual_version(doc_id: str, body: VersionIn, db: Session = Depends(get_
 
 
 @router.post("/documents/{doc_id}/restore/{version_id}")
-def restore_version(doc_id: str, version_id: str, db: Session = Depends(get_db)) -> dict:
+def restore_version(doc_id: str, version_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     doc = _get_doc(db, doc_id)
     v = db.get(DocumentVersion, version_id)
     if not v or v.document_id != doc_id:
@@ -152,7 +152,7 @@ def restore_version(doc_id: str, version_id: str, db: Session = Depends(get_db))
 
 
 @router.get("/documents/{doc_id}/export")
-def export(doc_id: str, format: str = "docx", version_id: str | None = None, db: Session = Depends(get_db)) -> Response:
+def export(doc_id: str, format: str = "docx", version_id: str | None = None, db: Session = Depends(get_db, scope="function")) -> Response:
     if format not in EXPORT_TYPES:
         raise HTTPException(400, "format must be one of: " + ", ".join(EXPORT_TYPES))
     doc = _get_doc(db, doc_id)
@@ -170,7 +170,7 @@ def export(doc_id: str, format: str = "docx", version_id: str | None = None, db:
 
 # ------------------------------------------------------------------ change sets
 @router.get("/documents/{doc_id}/changesets")
-def list_changesets(doc_id: str, db: Session = Depends(get_db)) -> list[dict]:
+def list_changesets(doc_id: str, db: Session = Depends(get_db, scope="function")) -> list[dict]:
     _get_doc(db, doc_id)
     return [{k: v for k, v in serialize_changeset(cs).items() if k != "changes"}
             for cs in db.scalars(select(ChangeSet).where(ChangeSet.document_id == doc_id).order_by(ChangeSet.created_at.desc()))]
@@ -184,7 +184,7 @@ def _get_cs(db: Session, cs_id: str) -> ChangeSet:
 
 
 @router.get("/changesets/{cs_id}")
-def get_changeset(cs_id: str, db: Session = Depends(get_db)) -> dict:
+def get_changeset(cs_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     cs = _get_cs(db, cs_id)
     base = db.get(DocumentVersion, cs.base_version_id)
     data = serialize_changeset(cs, base.content if base else None)
@@ -196,7 +196,7 @@ def get_changeset(cs_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.patch("/changesets/{cs_id}/changes/{change_id}")
-def update_change(cs_id: str, change_id: str, body: ChangeUpdate, db: Session = Depends(get_db)) -> dict:
+def update_change(cs_id: str, change_id: str, body: ChangeUpdate, db: Session = Depends(get_db, scope="function")) -> dict:
     change = db.get(Change, change_id)
     if not change or change.changeset_id != cs_id:
         raise HTTPException(404, "Change not found")
@@ -211,7 +211,7 @@ def update_change(cs_id: str, change_id: str, body: ChangeUpdate, db: Session = 
 
 
 @router.post("/changesets/{cs_id}/bulk")
-def bulk_update(cs_id: str, body: BulkUpdate, db: Session = Depends(get_db)) -> dict:
+def bulk_update(cs_id: str, body: BulkUpdate, db: Session = Depends(get_db, scope="function")) -> dict:
     cs = _get_cs(db, cs_id)
     if cs.status != "open":
         raise HTTPException(409, "This change set is closed.")
@@ -222,7 +222,7 @@ def bulk_update(cs_id: str, body: BulkUpdate, db: Session = Depends(get_db)) -> 
 
 
 @router.post("/changesets/{cs_id}/apply")
-def apply(cs_id: str, db: Session = Depends(get_db)) -> dict:
+def apply(cs_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     cs = _get_cs(db, cs_id)
     try:
         version = apply_changeset(db, cs)
@@ -235,7 +235,7 @@ def apply(cs_id: str, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/changesets/{cs_id}/discard")
-def discard(cs_id: str, db: Session = Depends(get_db)) -> dict:
+def discard(cs_id: str, db: Session = Depends(get_db, scope="function")) -> dict:
     cs = _get_cs(db, cs_id)
     if cs.status != "open":
         raise HTTPException(409, "This change set is closed.")

@@ -34,7 +34,7 @@ class ReportIn(BaseModel):
 
 
 @router.post("")
-async def generate(body: ReportIn, db: Session = Depends(get_db)) -> dict:
+async def generate(body: ReportIn, db: Session = Depends(get_db, scope="function")) -> dict:
     spec = body.spec.model_dump()
     if not spec["sections"]:
         from app.agents.report import DEFAULT_SECTIONS
@@ -61,7 +61,7 @@ async def generate(body: ReportIn, db: Session = Depends(get_db)) -> dict:
 
 
 @router.get("")
-def list_reports(db: Session = Depends(get_db)) -> list[dict]:
+def list_reports(db: Session = Depends(get_db, scope="function")) -> list[dict]:
     out = []
     for r in db.scalars(select(Report).order_by(Report.created_at.desc()).limit(100)):
         doc = db.get(Document, r.document_id)
