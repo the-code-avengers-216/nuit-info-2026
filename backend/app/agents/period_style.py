@@ -203,3 +203,85 @@ def year_context(kb, year: int, k: int = 5) -> list[dict[str, Any]]:  # noqa: AN
     events = [e for e in kb.events if e.start_date.year == year]
     events.sort(key=lambda e: (not e.is_fact, e.start_date))
     return [{**e.citation(), "title_fr": e.title_fr} for e in events[:k]]
+
+
+# ----------------------------------------------------------------------------------------------- writing styles
+# The register a year calls for: the past is written in a careful, formal style; the imagined future in a light,
+# friendly one with a few emoji. 2026 (today) keeps the user's own words.
+STYLES = {
+    "formal": {
+        "fr": ("Style soutenu", "Phrases complètes, vouvoiement, formules de politesse, aucune abréviation ni emoji."),
+        "en": ("Formal style", "Full sentences, polite formulas, no abbreviations, no emoji."),
+        "guide": "a careful, formal and rather strict register: complete sentences, polite formulas (vouvoiement in "
+                 "French), precise vocabulary of that time, no abbreviations, no slang, no emoji",
+    },
+    "light": {
+        "fr": ("Style léger", "Ton direct et amical, phrases courtes, quelques emoji."),
+        "en": ("Light style", "Direct, friendly tone, short sentences, a few emoji."),
+        "guide": "a light, friendly and direct register: short sentences, casual turns of phrase, and 1 to 3 fitting "
+                 "emoji placed naturally",
+    },
+}
+
+
+def style_for(year: int, lang: str) -> dict[str, str] | None:
+    """The writing style for `year`, or None for the present year."""
+    period = era(year)
+    if period == "present":
+        return None
+    key = "formal" if period == "past" else "light"
+    label, description = STYLES[key]["fr" if lang == "fr" else "en"]
+    return {"key": key, "label": label, "description": description, "guide": STYLES[key]["guide"]}
+
+
+def question_year(question: str) -> int | None:
+    years = [int(y) for y in YEAR_RE.findall(question) if 2000 <= int(y) <= 2060]
+    return years[0] if years else None
+
+
+_TOPIC_EMOJI = [
+    (r"coupe|foot|match|jo\b|olymp|sport|championnat|cup|games|tournoi", "🏆"),
+    (r"lune|mars|nasa|esa|artemis|espace|fusee|space|rocket|moon|satellit", "🚀"),
+    (r"climat|cop\d*|carbone|co2|temperatur|climate|energ|environ", "🌍"),
+    (r"sante|covid|oms|vaccin|pandem|health|who\b|virus", "🩺"),
+    (r"\bia\b|\bai\b|intelligence|chatgpt|robot|numerique|digital|tech|internet|smartphone", "🤖"),
+    (r"election|vote|president|gouvernement|parlement|government", "🗳️"),
+    (r"econom|bourse|inflation|euro|dollar|prix|market|price", "📈"),
+]
+
+
+def topic_emoji(text: str) -> str:
+    low = strip_accents(text.lower())
+    return next((e for pattern, e in _TOPIC_EMOJI if re.search(pattern, low)), "✨")
+
+
+def _lower_first(s: str) -> str:
+    return s[:1].lower() + s[1:] if s[:2] != s[:2].upper() else s
+
+
+def rule_style_question(question: str, year: int, lang: str) -> str:
+    """Demo-mode reformulation of the user's question in the style of `year` (period words + register)."""
+    text, _ = rule_rewrite(question.strip(), year, lang)
+    core = re.sub(r"\s*,?\s*(non|n'est-ce pas|right|isn't it)\s*\?\s*$", "", text, flags=re.IGNORECASE)
+    core = core.rstrip(" ?!.")
+    asks = text.rstrip().endswith("?") and core == text.rstrip().rstrip(" ?!.")  # "…, non ?" checks a statement
+    fr = lang == "fr"
+    if era(year) == "past":
+        if not asks:
+            return (f"Je souhaiterais vérifier l'exactitude de l'affirmation suivante : « {core} ». Pourriez-vous me "
+                    "confirmer ce point, je vous prie ?" if fr else
+                    f"I would like to verify the following statement: \"{core}\". Could you kindly confirm it?")
+        core = re.sub(r"^est-ce qu(?:e |')", "si ", core, flags=re.IGNORECASE) if fr else core
+        return (f"Pourriez-vous, je vous prie, m'indiquer {_lower_first(core)} ?" if fr else
+                f"Could you kindly tell me {_lower_first(core)}?")
+    emoji = topic_emoji(text)
+    if not asks:
+        return (f"Petit check {emoji} : « {core} », c'est bien ça ? 👀" if fr else f"Quick check {emoji}: \"{core}\", right? 👀")
+    return (f"Hey 👋 dis-moi vite : {_lower_first(core)} ? {emoji}" if fr else f"Hey 👋 quick one: {_lower_first(core)}? {emoji}")
+
+
+def rule_style_text(text: str, year: int) -> str:
+    """Demo-mode register touch for a rewritten text: the imagined future gets a light ending with an emoji."""
+    if era(year) != "imagined":
+        return text
+    return text.rstrip() + " " + topic_emoji(text)

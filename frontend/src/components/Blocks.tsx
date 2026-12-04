@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowRight, BookOpenCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ClipboardPaste, Copy,
   ExternalLink, FilePlus2, FileText, FileUp, Hash, History, ListChecks, Percent, ScrollText, ShieldAlert, ShieldCheck, Users,
   Wallet } from 'lucide-react'
-import type { AnalysisDoc, Block, ChangesetSummary, Entities, Issue, Passage, PeriodRewrite, RetrievedEvent, Review } from '../lib/api'
+import type { AnalysisDoc, Block, ChangesetSummary, Entities, Issue, Passage, PeriodRewrite, RetrievedEvent, Review, YearStyle } from '../lib/api'
 import { CATEGORY_LABELS, KB_STATUS, agentMeta } from '../lib/agents'
 import { useI18n } from '../lib/i18n'
 import { Markdown } from './Markdown'
@@ -28,6 +28,7 @@ export function BlockView({ block }: { block: Block }) {
     case 'knowledge': return block.compact ? <SourcesBlock events={block.events} /> : <KnowledgeBlock events={block.events} mode={block.retrieval_mode} />
     case 'action': return <ActionBlock question={block.question} />
     case 'period_rewrite': return <PeriodRewriteBlock block={block} />
+    case 'year_style': return <YearStyleBlock block={block} />
     case 'passages': return <PassagesBlock items={block.items} />
     case 'report': return <ReportBlock block={block} />
     case 'warnings': return <WarningsBlock items={block.items} />
@@ -304,6 +305,7 @@ function PeriodRewriteBlock({ block }: { block: PeriodRewrite }) {
         provenance={block.mode === 'llm' ? 'ai_generated' : 'template'}
         extra={<>
           <Chip className={cx('border-2 border-ink text-ink', imagined ? 'hatched border-dashed bg-card' : 'bg-paper')}>{eraLabel}</Chip>
+          {block.style && <Chip className="border border-line bg-card text-ink-2" title={block.style.description}>{block.style.label}</Chip>}
           <ModeTag mode={block.mode} />
         </>} />
       <div className="space-y-3 p-4">
@@ -354,6 +356,45 @@ function PeriodRewriteBlock({ block }: { block: PeriodRewrite }) {
         )}
       </div>
     </Card>
+  )
+}
+
+function CopyButton({ text }: { text: string }) {
+  const { lang } = useI18n()
+  const [copied, setCopied] = useState(false)
+  return (
+    <Button variant="ghost" size="sm" className="rounded-full" onClick={async () => {
+      try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* clipboard refused */ }
+    }}>
+      {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      {copied ? (lang === 'fr' ? 'Copié' : 'Copied') : (lang === 'fr' ? 'Copier' : 'Copy')}
+    </Button>
+  )
+}
+
+/** "Your question, written in YEAR": the past in a formal register, the imagined future in a light one. */
+function YearStyleBlock({ block }: { block: YearStyle }) {
+  const { lang } = useI18n()
+  const fr = lang === 'fr'
+  const imagined = block.era === 'imagined'
+  return (
+    <div className={cx('rounded-xl border px-4 py-3', imagined ? 'hatched border-2 border-dashed border-line-2' : 'border-line bg-paper')}>
+      <div className="mb-1.5 flex flex-wrap items-center gap-2">
+        <History className="size-4 text-accent" />
+        <p className="text-xs font-semibold text-ink-2">
+          {fr ? `Votre question, écrite en ${block.year}, serait :` : `Your question, written in ${block.year}, would be:`}
+        </p>
+        <Chip className={cx('border-2 border-ink text-ink', imagined ? 'border-dashed bg-card' : 'bg-card')} >
+          {block.style.label}{imagined ? (fr ? ' · futur imaginé' : ' · imagined future') : ''}
+        </Chip>
+      </div>
+      <p className={cx('text-[15px] leading-relaxed text-ink', !imagined && 'italic')}>« {block.reformulated} »</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <span className="text-[11px] text-muted">{block.style.description}</span>
+        <CopyButton text={block.reformulated} />
+        <ProvenanceTag provenance={block.mode === 'llm' ? 'ai_generated' : 'template'} />
+      </div>
+    </div>
   )
 }
 

@@ -20,7 +20,7 @@ from app.llm.prompts import system_prompt
 from app.services.changes import ProposedChange, create_changeset, current_version, serialize_changeset, word_diff
 
 from .base import Agent, AgentOutput, RunContext
-from .period_style import era, parse_period_request, rule_rewrite, year_context
+from .period_style import era, parse_period_request, rule_rewrite, rule_style_text, style_for, year_context
 
 # --------------------------------------------------------------------------- shared lexical resources
 PROPER_NOUNS = {
@@ -357,6 +357,9 @@ class WritingAgent(Agent):
         period = era(year)
         context = year_context(ctx.kb, year)
         rewritten, vocabulary = rule_rewrite(text, year, lang)
+        rewritten = rule_style_text(rewritten, year)
+        style = style_for(year, lang)
+        register = f" Write it in {style['guide']}." if style else ""
         note, mode = "", "heuristic"
         if ctx.use_llm:
             try:
@@ -374,7 +377,7 @@ class WritingAgent(Agent):
                         "(things that did not exist yet or had another name, and words that existed but only became common "
                         "later, such as 'selfie' before 2013) with what people used at the time. Keep the "
                         f"meaning, the grammatical person, the language of the original text ({'French' if lang == 'fr' else 'English'}) "
-                        "and roughly the same length. One or two period-typical expressions are welcome, without caricature. "
+                        f"and roughly the same length.{register} One or two period-typical expressions are welcome, without caricature. "
                         "Do not add facts; you may lightly echo the year's context below. `vocabulary`: the main wording "
                         f"changes (original, period wording, short why). `note`: one sentence on how people wrote in {year}."),
                     content=f"CONTEXT OF {year} (knowledge base):\n{facts}\n\nTEXT TO REWRITE:\n<<<\n{text}\n>>>",
@@ -390,7 +393,8 @@ class WritingAgent(Agent):
             summary=f"Text rewritten as in {year} ({period}); {len(vocabulary)} wording change(s).",
             data={"year": year, "era": period, "original": text, "rewritten": rewritten,
                   "diff": word_diff(text, rewritten), "vocabulary": vocabulary, "context_events": context,
-                  "source": source, "truncated": truncated, "language": lang, "note": note, "mode": mode},
+                  "source": source, "truncated": truncated, "language": lang, "note": note, "mode": mode,
+                  "style": {k: v for k, v in style.items() if k != "guide"} if style else None},
             mode=mode, warnings=warnings, usage=usage)
 
     # ------------------------------------------------------------------ corrections

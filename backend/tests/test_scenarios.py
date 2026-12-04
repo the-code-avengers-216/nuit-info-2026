@@ -219,3 +219,12 @@ def test_period_rewrite_without_text_asks_for_it(client):
     run, msg = _ask(client, "Reformule comme en 2010", [])
     assert run["intent"] == "period_rewrite"
     assert _block(msg, "period_rewrite") is None and "2010" in _block(msg, "text")["text"]
+
+
+def test_question_is_reformulated_in_the_style_of_its_year(client):
+    _, past = _ask(client, "Qui a gagné la Coupe du monde 2018 ?", [])
+    style = _block(past, "year_style")
+    assert style["year"] == 2018 and style["style"]["key"] == "formal" and "je vous prie" in style["reformulated"]
+    _, future = _ask(client, "Est-ce que la mission Artemis III aura lieu en 2028 ?", [])
+    style = _block(future, "year_style")
+    assert style["era"] == "imagined" and style["style"]["key"] == "light" and "🚀" in style["reformulated"]

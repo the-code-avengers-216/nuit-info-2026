@@ -136,11 +136,16 @@ export type Block =
   | { type: 'report_brief'; spec: ReportSpec }
   | { type: 'action'; provenance: string; action: 'upload'; question: string }
   | ({ type: 'period_rewrite'; provenance: string } & PeriodRewrite)
+  | ({ type: 'year_style'; provenance: string } & YearStyle)
 
 export interface PeriodRewrite {
   year: number; era: 'past' | 'present' | 'imagined'; original: string; rewritten: string; diff: DiffOp[]
   vocabulary: { original: string; period: string; why?: string }[]; context_events: (Source & { title_fr?: string | null })[]
-  source: string; truncated: boolean; mode: Mode
+  source: string; truncated: boolean; mode: Mode; style?: WritingStyle | null
+}
+export interface WritingStyle { key: 'formal' | 'light'; label: string; description: string }
+export interface YearStyle {
+  year: number; era: 'past' | 'imagined'; style: WritingStyle; original: string; reformulated: string; mode: Mode
 }
 export interface Message {
   id: string; role: 'user' | 'assistant'; content: string; original_text: string | null
