@@ -30,7 +30,32 @@ jobs:
           BUILD_DIR: ${{ vars.BUILD_DIR || 'dist' }}
           STATIC_DIR: ${{ vars.STATIC_DIR || 'site' }}
           RUN_CHECKS: "true"
+          # Optional: URL of a deployed DocAgent API for the static (GitHub Pages) build.
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: bash .github/scripts/build-one.sh . _ci_site / ci
 
       - name: Check internal links of the built site
         run: bash .github/scripts/check-links.sh _ci_site
+
+  backend-tests:
+    name: backend-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Run backend tests (demo mode, BM25 only, no network)
+        working-directory: backend
+        env:
+          LLM_PROVIDER: mock
+          RAG_EMBEDDINGS: "off"
+        run: python -m pytest tests -q

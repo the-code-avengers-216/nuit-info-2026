@@ -48,7 +48,7 @@ Tip: name the repo `<org>.github.io` if you want the prod URL without a sub-fold
 
 Ask each teammate to make one tiny change end to end:
 
-1. clone the repo, create `feature/hello-<name>`, add their name to `site/index.html`, open a PR into `dev`;
+1. clone the repo, create `feature/hello-<name>`, add their name to `README.md`, open a PR into `dev`;
 2. check the preview link the bot posts, squash-merge;
 3. you then run `scripts/promote.sh preprod`, merge, then `scripts/promote.sh prod`, approve, merge.
 

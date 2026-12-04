@@ -52,6 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_DIR: ${{ vars.BUILD_DIR || 'dist' }}
           STATIC_DIR: ${{ vars.STATIC_DIR || 'site' }}
+          # URL of the deployed DocAgent API (Docker image). Empty = the page shows the "backend offline" screen.
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
         run: bash .github/scripts/build-all.sh _site
 
       - uses: actions/upload-pages-artifact@v5

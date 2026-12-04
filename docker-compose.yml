@@ -1,0 +1,17 @@
+# docker compose up --build   ->   http://localhost:8000
+# Without backend/.env the app starts in clearly labelled demo mode (no LLM contacted).
+services:
+  docagent:
+    build: .
+    image: docagent:latest
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: backend/.env
+        required: false
+    volumes:
+      - docagent-data:/data
+    restart: unless-stopped
+
+volumes:
+  docagent-data:

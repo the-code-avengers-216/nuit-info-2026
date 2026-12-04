@@ -21,6 +21,7 @@ class Settings(BaseSettings):
         env_file=(REPO_DIR / ".env", BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        env_ignore_empty=True,  # "KEY=" in .env means "use the default", not an empty value
     )
 
     app_name: str = "DocAgent"

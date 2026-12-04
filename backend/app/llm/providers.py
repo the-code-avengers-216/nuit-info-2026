@@ -9,6 +9,21 @@ from .base import LLMError, LLMProvider, LLMResult, Message, ModelInfo, Provider
 from .chat_provider import ChatCompletionsProvider
 
 
+GROQ_DEFAULT_HOST = "https://api.groq.com"
+
+
+def groq_sdk_base_url(value: str | None) -> str:
+    """The groq SDK expects the host only (it prefixes every path with /openai/v1). Accept both forms:
+    https://api.groq.com and the OpenAI-compatible https://api.groq.com/openai/v1."""
+    # Always explicit: with None the SDK would fall back to the raw GROQ_BASE_URL environment variable.
+    if not value or not value.strip():
+        return GROQ_DEFAULT_HOST
+    url = value.strip().rstrip("/")
+    if url.endswith("/openai/v1"):
+        url = url[: -len("/openai/v1")]
+    return url
+
+
 class GroqProvider(ChatCompletionsProvider):
     """Groq via its official Python SDK. Endpoint: https://api.groq.com/openai/v1 (SDK default)."""
 
@@ -22,14 +37,14 @@ class GroqProvider(ChatCompletionsProvider):
 
             client = AsyncGroq(
                 api_key=settings.groq_api_key.get_secret_value(),
-                base_url=settings.groq_base_url or None,
+                base_url=groq_sdk_base_url(settings.groq_base_url),
                 timeout=settings.llm_timeout_s,
                 max_retries=0,  # retries are handled (and logged) by ChatCompletionsProvider
             )
         return cls(
             client=client,
             model=settings.groq_model,
-            base_url=settings.groq_base_url or "https://api.groq.com (SDK default)",
+            base_url=groq_sdk_base_url(settings.groq_base_url) + "/openai/v1",
             structured_output=settings.llm_structured_output,
             timeout_s=settings.llm_timeout_s,
             max_retries=settings.llm_max_retries,
