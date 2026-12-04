@@ -267,7 +267,7 @@ def kb_cross_check(ctx: RunContext, doc: DocSnapshot) -> list[dict[str, Any]]:
             continue
         if not facts:
             continue
-        agreeing = [e for e in facts
+        agreeing = [e for e in facts[:2]  # the closest matches only: a loosely related record of that year proves nothing
                     if set(range(e.start_date.year, (e.end_date or e.start_date).year + 1)) & set(years)]
         if not agreeing and _series_sibling(ctx, facts[0], years):
             continue  # a recurring event (World Cup 2018 / 2022): the year is not the error, nothing certain to say

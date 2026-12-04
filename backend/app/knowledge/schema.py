@@ -48,9 +48,11 @@ class KBEvent(BaseModel):
     source_name: str | None = None
     source_url: str | None = None
     status: Status
-    verification: str = Field(pattern=r"^(source_cited|source_link_checked|source_link_failed|not_applicable)$")
+    verification: str = Field(pattern=r"^(source_cited|source_link_checked|source_link_failed|not_applicable|user_reviewed)$")
     tags: list[str] = []
     last_reviewed: date | None = None
+    # curated = shipped with DocAgent; user_import = extracted from a user's document and accepted by a person
+    origin: str = Field(default="curated", pattern=r"^(curated|user_import)$")
 
     @field_validator("source_url")
     @classmethod
@@ -65,7 +67,10 @@ class KBEvent(BaseModel):
             raise ValueError(f"{self.id}: start_date outside 2006–2046")
         if self.end_date and self.end_date < self.start_date:
             raise ValueError(f"{self.id}: end_date before start_date")
-        if self.status != Status.hypothetical and not self.source_url:
+        if self.origin == "user_import":
+            if not self.source_name:
+                raise ValueError(f"{self.id}: an imported record must name its source document")
+        elif self.status != Status.hypothetical and not self.source_url:
             raise ValueError(f"{self.id}: only hypothetical records may omit a source")
         return self
 
@@ -86,5 +91,5 @@ class KBEvent(BaseModel):
         return {
             "type": "knowledge_base", "id": self.id, "title": self.title, "date": self.start_date.isoformat(),
             "date_precision": self.date_precision, "status": self.status.value, "source_name": self.source_name,
-            "source_url": self.source_url,
+            "source_url": self.source_url, "origin": self.origin,
         }

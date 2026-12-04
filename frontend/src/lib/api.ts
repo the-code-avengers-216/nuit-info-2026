@@ -98,10 +98,22 @@ export interface Issue {
   location?: { document_id: string; document_name?: string; start?: number; end?: number }
   related?: { quote: string; document_id: string; document_name?: string }
 }
+export interface ImportProposal {
+  pid: string; title: string; description: string; date: string; date_precision: 'day' | 'month' | 'year'; year: number
+  category: string; scope: string; status: string; quote: string
+  verdict: 'new' | 'already_in_kb' | 'incorrect' | 'future_as_fact'; explanation: string; evidence: Source[]
+  correction: { title?: string; description?: string; category?: string; date?: string; date_precision?: 'day' | 'month' | 'year'; status?: string } | null
+  default_action: 'accept' | 'discard'
+}
+export interface ImportResult {
+  document: string; language: string; proposals: ImportProposal[]; skipped_out_of_range: number; mode: Mode; warnings: string[]
+}
+export type AcceptItem = Pick<ImportProposal, 'title' | 'description' | 'date' | 'date_precision' | 'category' | 'scope' | 'status'>
 export interface KBEvent {
   id: string; title: string; title_fr?: string | null; description: string; category: string; scope: string
   start_date: string; end_date: string | null; date_precision: string; source_name: string | null
   source_url: string | null; status: string; verification: string; tags: string[]; is_fact: boolean; year: number
+  origin?: 'curated' | 'user_import'
 }
 export interface RetrievedEvent extends Source {
   title_fr?: string | null; description: string; category: string; scope: string; score: number
@@ -203,6 +215,13 @@ export const api = {
   documents: () => request<DocSummary[]>('/api/documents'),
   document: (id: string) => request<DocDetail>(`/api/documents/${id}`),
   deleteDocument: (id: string) => request<unknown>(`/api/documents/${id}`, json('DELETE')),
+  kbImport: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<ImportResult>('/api/knowledge/import', { method: 'POST', body: form })
+  },
+  kbAccept: (document: string, items: AcceptItem[]) => request<{ created: KBEvent[]; rejected: { title: string; reason: string }[]; total: number }>(
+    '/api/knowledge/import/accept', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ document, items }) }),
   upload: (file: File) => {
     const form = new FormData()
     form.append('file', file)

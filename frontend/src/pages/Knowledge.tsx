@@ -4,6 +4,7 @@ import { api, ApiError, type KBEvent } from '../lib/api'
 import { CATEGORY_LABELS, KB_STATUS } from '../lib/agents'
 import { useApp } from '../lib/app-context'
 import { useI18n } from '../lib/i18n'
+import { KbImport } from '../components/KbImport'
 import { Alert, Button, Chip, Empty, Eyebrow, Spinner, cx } from '../components/ui'
 
 const CUTOFF_YEAR = 2026
@@ -24,8 +25,9 @@ export default function Knowledge() {
   const [error, setError] = useState<string | null>(null)
   const [stats, setStats] = useState<{ by_status: Record<string, number>; total: number } | null>(null)
   const [open, setOpen] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
 
-  useEffect(() => { api.kbStats().then(setStats).catch(() => {}) }, [])
+  useEffect(() => { api.kbStats().then(setStats).catch(() => {}) }, [reload])
 
   useEffect(() => {
     const handle = window.setTimeout(async () => {
@@ -46,7 +48,7 @@ export default function Knowledge() {
       } finally { setLoading(false) }
     }, 250)
     return () => window.clearTimeout(handle)
-  }, [q, semantic, categories, statuses, yearFrom, yearTo, scope])
+  }, [q, semantic, categories, statuses, yearFrom, yearTo, scope, reload])
 
   const byYear = useMemo(() => {
     const m = new Map<number, KBEvent[]>()
@@ -63,6 +65,8 @@ export default function Knowledge() {
         <Eyebrow>{stats ? `${stats.total} records` : ''}</Eyebrow>
         <h1 className="font-display text-3xl font-semibold">{t('kb.title')}</h1>
         <p className="mt-1 max-w-2xl text-sm text-ink-3">{t('kb.sub')}</p>
+
+        <KbImport onSaved={() => setReload((n) => n + 1)} />
 
         {/* legend */}
         <div className="mt-4 flex flex-wrap gap-2">
@@ -135,9 +139,12 @@ export default function Knowledge() {
                           <button className="flex w-full items-start justify-between gap-3 text-left" onClick={() => setOpen(expanded ? null : e.id)} aria-expanded={expanded}>
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-ink">{(lang === 'fr' && e.title_fr) || e.title}</span>
-                              <span className="block text-[11px] text-muted">{e.start_date}{e.end_date && ` → ${e.end_date}`} · {e.scope} · {CATEGORY_LABELS[e.category]?.[lang] ?? e.category}</span>
+                              <span className="block text-[11px] text-muted">{e.date_precision === 'year' ? e.start_date.slice(0, 4) : e.date_precision === 'month' ? e.start_date.slice(0, 7) : e.start_date}{e.end_date && ` → ${e.end_date}`} · {e.scope} · {CATEGORY_LABELS[e.category]?.[lang] ?? e.category}</span>
                             </span>
-                            {st && <Chip className={cx('border-2', st.style)}>{st[lang]}</Chip>}
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              {e.origin === 'user_import' && <Chip className="border-accent/40 bg-accent-soft text-accent-ink">{lang === 'fr' ? 'Importé' : 'Imported'}</Chip>}
+                              {st && <Chip className={cx('border-2', st.style)}>{st[lang]}</Chip>}
+                            </span>
                           </button>
                           {expanded && (
                             <div className="mt-2 space-y-1.5 border-t border-line pt-2 text-sm text-ink-2">
@@ -146,6 +153,7 @@ export default function Knowledge() {
                                 <span className="font-mono">{e.id}</span>
                                 <span>{lang === 'fr' ? 'précision' : 'precision'}: {e.date_precision}</span>
                                 <span>{e.verification === 'source_link_checked' ? (lang === 'fr' ? 'lien vérifié' : 'link checked') : (lang === 'fr' ? 'source citée (lien non vérifié automatiquement)' : 'source cited (link not auto-checked)')}</span>
+                                {!e.source_url && e.source_name && <span>{lang === 'fr' ? 'source : document importé' : 'source: imported document'} « {e.source_name} »</span>}
                                 {e.source_url && <a href={e.source_url} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 text-info underline">{e.source_name ?? 'source'}<ExternalLink className="size-3" /></a>}
                               </p>
                               {e.tags.length > 0 && <p className="flex flex-wrap gap-1">{e.tags.map((tg) => <Chip key={tg} className="border-line bg-paper text-muted">{tg}</Chip>)}</p>}

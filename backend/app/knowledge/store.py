@@ -121,6 +121,34 @@ class KnowledgeBase:
         }
 
 
+    # ------------------------------------------------------------------ user imports
+    def add(self, events: list[KBEvent]) -> None:
+        self.events = sorted([*self.events, *events], key=lambda e: (e.start_date, e.id))
+        self.by_id = {e.id: e for e in self.events}
+        self.report.loaded = len(self.events)
+
+    def next_user_id(self, year: int, taken: set[str] | None = None) -> str:
+        """Imported records use the EVT-YYYY-9NNN range, apart from the curated ones."""
+        taken = set(self.by_id) | (taken or set())
+        n = 9001
+        while f"EVT-{year}-{n}" in taken:
+            n += 1
+        return f"EVT-{year}-{n}"
+
+
+def user_events_path() -> Path:
+    from app.core.config import get_settings
+
+    return get_settings().data_dir / "kb_user" / "user_events.json"
+
+
+def save_user_events(kb: KnowledgeBase) -> None:
+    path = user_events_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    items = [e.model_dump(mode="json") for e in kb.events if e.origin == "user_import"]
+    path.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 _kb: KnowledgeBase | None = None
 
 
@@ -130,6 +158,6 @@ def get_kb() -> KnowledgeBase:
         from app.core.config import get_settings
 
         settings = get_settings()
-        dirs = [DATA_DIR] + ([settings.kb_extra_dir] if settings.kb_extra_dir else [])
+        dirs = [DATA_DIR] + ([settings.kb_extra_dir] if settings.kb_extra_dir else []) + [user_events_path().parent]
         _kb = KnowledgeBase.load(fact_cutoff=settings.kb_fact_cutoff, dirs=dirs)
     return _kb

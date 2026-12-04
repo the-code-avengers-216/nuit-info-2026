@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, matchPath, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, BookOpenText, Bot, Menu, PanelLeftClose, PanelLeftOpen, PlayCircle, ScrollText, ServerCrash,
-  Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { ArrowLeft, BookOpenText, Menu, PanelLeftClose, PanelLeftOpen, ServerCrash, SquarePen, Trash2, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/app-context'
 import { closeEmbed, isEmbedded, isFramed } from '../lib/embed'
@@ -9,11 +8,7 @@ import { useI18n } from '../lib/i18n'
 import { Button, cx } from './ui'
 
 const TOOLS = [
-  { to: '/scenarios', icon: PlayCircle, label: { fr: 'Scénarios de démo', en: 'Demo scenarios' } },
   { to: '/knowledge', icon: BookOpenText, label: { fr: 'Base de connaissances', en: 'Knowledge base' } },
-  { to: '/reports', icon: ScrollText, label: { fr: 'Rapports', en: 'Reports' } },
-  { to: '/agents', icon: Bot, label: { fr: 'Agents', en: 'Agents' } },
-  { to: '/settings', icon: Settings, label: { fr: 'Paramètres', en: 'Settings' } },
 ]
 
 /** Wordmark: DocAgent is challenge ch2 of the Open Space, hence the challenge-amber tag. */
