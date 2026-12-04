@@ -113,6 +113,15 @@ function SidebarContent({ onCollapse, mobile = false }: { onCollapse: () => void
           <SquarePen className="size-4" />{fr ? 'Nouvelle conversation' : 'New conversation'}
         </button>
       </div>
+      <nav className="mt-3 space-y-0.5 px-2" aria-label={fr ? 'Outils' : 'Tools'}>
+        {TOOLS.map(({ to, icon: Icon, label }) => (
+          <NavLink key={to} to={to}
+            className={({ isActive }) => cx('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium',
+              isActive ? 'bg-card text-ink shadow-[inset_3px_0_0_var(--color-accent)]' : 'text-ink-2 hover:bg-card/70 hover:text-ink')}>
+            <Icon className="size-4 shrink-0 text-accent" />{label[lang]}
+          </NavLink>
+        ))}
+      </nav>
       <nav className="scroll-thin mt-4 min-h-0 flex-1 overflow-y-auto px-2" aria-label={fr ? 'Historique' : 'History'}>
         <p className="px-2 pb-1 text-xs font-medium text-muted">{fr ? 'Historique' : 'History'}</p>
         <ul className="space-y-0.5">
@@ -136,14 +145,7 @@ function SidebarContent({ onCollapse, mobile = false }: { onCollapse: () => void
         </ul>
       </nav>
       <div className="shrink-0 border-t border-line px-2 py-2">
-        {TOOLS.map(({ to, icon: Icon, label }) => (
-          <NavLink key={to} to={to}
-            className={({ isActive }) => cx('flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm',
-              isActive ? 'bg-card font-medium text-ink' : 'text-ink-3 hover:bg-card/70 hover:text-ink')}>
-            <Icon className="size-4 shrink-0" />{label[lang]}
-          </NavLink>
-        ))}
-        <div className="mt-2 flex items-center justify-between px-2.5">
+        <div className="flex items-center justify-between px-2.5">
           <span className="text-xs text-muted">{fr ? 'Langue' : 'Language'}</span>
           <div className="flex overflow-hidden rounded-full border border-line text-xs" role="group" aria-label={fr ? 'Langue' : 'Language'}>
             {(['fr', 'en'] as const).map((l) => (
@@ -166,7 +168,7 @@ function Rail({ onExpand }: { onExpand: () => void }) {
     <div className="flex h-full flex-col items-center gap-1 py-1.5">
       <IconButton title={fr ? 'Ouvrir le menu' : 'Open sidebar'} onClick={onExpand}><PanelLeftOpen className="size-5" /></IconButton>
       <IconButton title={fr ? 'Nouvelle conversation' : 'New conversation'} onClick={() => navigate('/')}><SquarePen className="size-5" /></IconButton>
-      <div className="mt-auto flex flex-col items-center gap-1">
+      <div className="mt-2 flex flex-col items-center gap-1 border-t border-line pt-2">
         {TOOLS.map(({ to, icon: Icon, label }) => (
           <NavLink key={to} to={to} title={label[lang]} aria-label={label[lang]}
             className={({ isActive }) => cx('flex size-9 items-center justify-center rounded-full',
